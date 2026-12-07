@@ -13,7 +13,11 @@
     const PRESETS_KEY = 'jmrr_metronome_presets_v1';
     const PROGRESS_KEY = 'jmrr_metronome_progress_v1';
     function getBeatsPerRow() {
-        return window.innerWidth < 640 ? 2 : 4;
+        // Muestra siempre el compás completo por fila (hasta 4 tiempos; si en Particiones hay compás de 2 o 3, agrupa por compás exacto)
+        if (state.partitionMode && state.partitionMeterBeats && state.partitionMeterBeats <= 4) {
+            return state.partitionMeterBeats;
+        }
+        return 4;
     }
 
     // =========================================================================
@@ -1435,6 +1439,8 @@
         systemCuePill: $('system-cue-pill'),
         btnZoomOut: $('btn-zoom-out'),
         btnZoomIn: $('btn-zoom-in'),
+        btnTogglePad: $('btn-toggle-pad'),
+        cardPrecision: $('card-precision'),
         btnDualView: $('btn-dual-view'),
         btnCursorToggle: $('btn-cursor-toggle'),
         btnToggleTrackB: $('btn-toggle-track-b'),
@@ -2816,7 +2822,7 @@
         };
 
         const beatsPerRow = getBeatsPerRow();
-        const SVG_W = beatsPerRow === 2 ? 620 : 1000;
+        const SVG_W = 1000;
         const PAD_LEFT = 66;
         const PAD_RIGHT = 40;
         const USABLE_W = SVG_W - PAD_LEFT - PAD_RIGHT;
@@ -4374,11 +4380,11 @@
             tip: 'Combina Bucle A–B + Acelerador Progresivo para dominar pasajes difíciles.'
         },
         {
-            selector: '#card-precision',
+            selector: '#btn-toggle-pad',
             mobileTab: 'tempo',
-            title: 'Evaluador de Precisión en Milisegundos',
-            desc: 'Mientras el metrónomo suena, golpea el Pad táctil (o tecla P) para medir en tiempo real si estás adelantado, exacto o atrasado en milisegundos, con porcentaje de precisión.',
-            tip: 'Ideal para entrenar el reloj interno con respuesta táctil instantánea.'
+            title: 'Evaluador de Precisión (Pad Táctil 0 ms)',
+            desc: 'Pulsa el botón «🎯 Pad» para abrir el Pad de Precisión justo debajo de la partitura. Al tocarlo con el dedo (o tecla P) evalúa al instante tu precisión en milisegundos sin quitar la vista de las figuras.',
+            tip: 'Responde en el instante exacto en que tu dedo toca la pantalla (pointerdown).'
         },
         {
             selector: '#editor-section',
@@ -4843,8 +4849,19 @@
             saveState();
         });
 
-        // Evaluador de Precisión (Pad Táctil)
-        dom.btnPrecisionPad.addEventListener('click', evaluatePrecisionHit);
+        // Evaluador de Precisión (Pad Táctil de latencia cero: pointerdown en celular y mouse)
+        if (dom.btnTogglePad && dom.cardPrecision) {
+            dom.btnTogglePad.addEventListener('click', () => {
+                const isHidden = dom.cardPrecision.classList.toggle('hidden');
+                dom.btnTogglePad.classList.toggle('is-active', !isHidden);
+            });
+        }
+        dom.btnPrecisionPad.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            dom.btnPrecisionPad.classList.add('pad-hit');
+            setTimeout(() => dom.btnPrecisionPad.classList.remove('pad-hit'), 90);
+            evaluatePrecisionHit();
+        });
         dom.btnPrecisionReset.addEventListener('click', () => {
             precisionHits = 0;
             precisionExact = 0;
@@ -4852,7 +4869,7 @@
                 dom.precisionNeedle.style.left = '50%';
                 dom.precisionNeedle.style.backgroundColor = '#f59e0b';
             }
-            if (dom.precisionMs) dom.precisionMs.textContent = 'Pulsa el Pad al ritmo del pulso';
+            if (dom.precisionMs) dom.precisionMs.textContent = 'Toca al pulso mientras ves la partitura';
             if (dom.precisionAcc) dom.precisionAcc.textContent = '--%';
         });
 
