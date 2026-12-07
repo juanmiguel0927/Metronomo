@@ -1860,17 +1860,56 @@ body.dark-mode .master-toggle-btn.active { color: #6ee7b7; }
 
 .precision-pad-btn {
     flex: 1;
-    padding: 10px;
-    border-radius: 8px;
+    padding: 13px 14px;
+    border-radius: 10px;
     background: linear-gradient(135deg, #2563eb, #1d4ed8);
     color: #ffffff;
-    font-weight: 800;
-    font-size: 12px;
+    font-weight: 900;
+    font-size: 13px;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    transition: transform 0.07s ease;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: transform 0.05s ease, background-color 0.08s ease;
 }
-.precision-pad-btn:active { transform: scale(0.96); }
+.precision-pad-btn:active,
+.precision-pad-btn.pad-hit {
+    transform: scale(0.96);
+    background: linear-gradient(135deg, #10b981, #059669);
+}
+
+.precision-dock {
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.precision-dock-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.precision-dock-bottom {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.precision-status-txt {
+    font-size: 11px;
+    font-weight: 800;
+    color: #cbd5e1;
+    min-width: 150px;
+    text-align: center;
+    flex: 1;
+}
 
 /* Count-in Alert */
 .status-banner.countin-alert {
