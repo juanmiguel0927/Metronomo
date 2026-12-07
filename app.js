@@ -1168,14 +1168,10 @@
     // Drone Runtime
     let droneNodes = null;
 
-    // Precision Evaluator Runtime (Tap Pad + Microphone)
+    // Precision Evaluator Runtime (Tap Pad)
     const scheduledHitTimes = [];
     let precisionHits = 0;
     let precisionExact = 0;
-    let micStream = null;
-    let micAnalyser = null;
-    let micRafId = null;
-    let lastMicOnsetTime = 0;
 
     let isPlaying = false;
     let countInRemaining = 0;
@@ -1504,7 +1500,6 @@
         precisionMs: $('precision-ms'),
         precisionAcc: $('precision-acc'),
         btnPrecisionPad: $('btn-precision-pad'),
-        btnPrecisionMic: $('btn-precision-mic'),
         btnPrecisionReset: $('btn-precision-reset'),
         toggleSilence: $('toggle-silence'),
         silenceConfig: $('silence-config'),
@@ -3990,51 +3985,6 @@
         if (dom.precisionAcc) dom.precisionAcc.textContent = `${acc}% (${precisionHits})`;
     }
 
-    async function toggleMicEvaluator() {
-        if (micStream) {
-            micStream.getTracks().forEach((t) => t.stop());
-            micStream = null;
-            if (micRafId) cancelAnimationFrame(micRafId);
-            micRafId = null;
-            if (dom.btnPrecisionMic) {
-                dom.btnPrecisionMic.classList.remove('is-on');
-                dom.btnPrecisionMic.textContent = '🎤 Mic';
-            }
-            return;
-        }
-        try {
-            initAudio();
-            micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const src = audioCtx.createMediaStreamSource(micStream);
-            micAnalyser = audioCtx.createAnalyser();
-            micAnalyser.fftSize = 512;
-            src.connect(micAnalyser);
-            const buf = new Uint8Array(micAnalyser.fftSize);
-            if (dom.btnPrecisionMic) {
-                dom.btnPrecisionMic.classList.add('is-on');
-                dom.btnPrecisionMic.textContent = '⏹ Mic ON';
-            }
-            const detect = () => {
-                if (!micStream) return;
-                micAnalyser.getByteTimeDomainData(buf);
-                let peak = 0;
-                for (let i = 0; i < buf.length; i++) {
-                    const v = Math.abs(buf[i] - 128) / 128;
-                    if (v > peak) peak = v;
-                }
-                const now = performance.now();
-                if (peak > 0.28 && now - lastMicOnsetTime > 120) {
-                    lastMicOnsetTime = now;
-                    evaluatePrecisionHit();
-                }
-                micRafId = requestAnimationFrame(detect);
-            };
-            detect();
-        } catch {
-            alert('No se pudo acceder al micrófono. Verifica los permisos del navegador.');
-        }
-    }
-
     function encodeVarLen(val) {
         let buffer = val & 0x7f;
         const out = [];
@@ -4440,8 +4390,8 @@
             selector: '#card-precision',
             mobileTab: 'tempo',
             title: 'Evaluador de Precisión en Milisegundos',
-            desc: 'Mientras el metrónomo suena, golpea el Pad (o tecla P) o activa el Micrófono para medir en tiempo real si estás adelantado, exacto o atrasado en milisegundos, con porcentaje de precisión.',
-            tip: 'Ideal para entrenar el reloj interno tocando palmas o tu instrumento.'
+            desc: 'Mientras el metrónomo suena, golpea el Pad táctil (o tecla P) para medir en tiempo real si estás adelantado, exacto o atrasado en milisegundos, con porcentaje de precisión.',
+            tip: 'Ideal para entrenar el reloj interno con respuesta táctil instantánea.'
         },
         {
             selector: '#editor-section',
@@ -4906,9 +4856,8 @@
             saveState();
         });
 
-        // Evaluador de Precisión (Pad + Micrófono)
+        // Evaluador de Precisión (Pad Táctil)
         dom.btnPrecisionPad.addEventListener('click', evaluatePrecisionHit);
-        dom.btnPrecisionMic.addEventListener('click', toggleMicEvaluator);
         dom.btnPrecisionReset.addEventListener('click', () => {
             precisionHits = 0;
             precisionExact = 0;
@@ -4916,7 +4865,7 @@
                 dom.precisionNeedle.style.left = '50%';
                 dom.precisionNeedle.style.backgroundColor = '#f59e0b';
             }
-            if (dom.precisionMs) dom.precisionMs.textContent = 'Pulsa el Pad o activa el Micrófono';
+            if (dom.precisionMs) dom.precisionMs.textContent = 'Pulsa el Pad al ritmo del pulso';
             if (dom.precisionAcc) dom.precisionAcc.textContent = '--%';
         });
 
