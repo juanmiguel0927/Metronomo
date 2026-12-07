@@ -2512,7 +2512,9 @@
             const unitBeams = effDiv <= 1 ? 0 : effDiv <= 3 ? 1 : effDiv <= 7 ? 2 : 3;
 
             for (let s = 0; s < subCount; s++) {
-                const cx = totalNotes === 1 ? x + bw / 2 : x + innerPad + gIdx * stepX;
+                // La primera nota de cada tiempo (incluso si es 1 sola figura) se alinea siempre en el ataque inicial (x + innerPad)
+                // para mantener alineación vertical exacta entre Pista A y Pista B, igual que en una partitura real
+                const cx = x + innerPad + gIdx * stepX;
                 const st = beat.states[gIdx];
                 svgNoteCoords.set(`${trackKey}-${bIdx}-${gIdx}`, {
                     x: cx,
