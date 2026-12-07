@@ -1,1172 +1,673 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Metrónomo</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        input[type=range]::-webkit-slider-thumb {
-            -webkit-appearance: none; height: 20px; width: 20px; border-radius: 50%;
-            background: #3b82f6; cursor: pointer; margin-top: -8px; box-shadow: 0 0 5px rgba(0,0,0,0.2);
-        }
-        input[type=range]::-webkit-slider-runnable-track {
-            width: 100%; height: 4px; cursor: pointer; background: #cbd5e1; border-radius: 2px;
-        }
-
-        .mixer-slider::-webkit-slider-thumb {
-            height: 16px; width: 16px; margin-top: -6px;
-        }
-
-        .beat-tab { transition: all 0.2s; }
-        .beat-tab.active { background-color: #3b82f6; color: white; border-color: #2563eb; transform: scale(1.05); }
-
-        .track-tab { transition: all 0.2s; border-bottom: 2px solid transparent; cursor: pointer; }
-        .track-tab.active-a { background-color: #1e293b; color: white !important; border-color: #3b82f6; }
-        .track-tab.active-b { background-color: #064e3b; color: white !important; border-color: #10b981; }
-
-        .step-btn { transition: all 0.1s cubic-bezier(0.4, 0, 0.2, 1); }
-        .step-btn:active { transform: scale(0.92); }
-        .step-accent { background-color: #ef4444; border-color: #b91c1c; color: white; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.2); }
-        .step-normal { background-color: #3b82f6; border-color: #1d4ed8; color: white; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.2); }
-        .step-tie { background-color: #8b5cf6; border-color: #6d28d9; color: white; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.2); } 
-        .step-rest { background-color: #f1f5f9; border-color: #cbd5e1; color: #94a3b8; }
-
-        .base-btn { transition: all 0.15s ease; }
-        .base-btn.active { background-color: #0f172a; color: white; border-color: #0f172a; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); transform: scale(1.05); }
-        
-        #notation-svg { height: 180px; display: block; }
-        .interactive-note:hover rect { fill: rgba(59, 130, 246, 0.1); }
-        .interactive-text:hover { fill: #3b82f6 !important; font-weight: 900 !important; cursor: pointer; }
-
-        .beat-hitbox { fill: transparent; transition: all 0.2s; rx: 8px; }
-        .beat-hitbox:hover { fill: rgba(59, 130, 246, 0.05); }
-
-        .tap-pulse { animation: tapAnim 0.3s ease-out; }
-        @keyframes tapAnim {
-            0% { transform: scale(0.95); background-color: #e2e8f0; }
-            50% { transform: scale(1.02); background-color: #cbd5e1; }
-            100% { transform: scale(1); background-color: transparent; }
-        }
-
-        .hide-scrollbar::-webkit-scrollbar { display: none; }
-        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-        #flash-overlay {
-            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-            background-color: white; opacity: 0; pointer-events: none; z-index: 9999;
-            transition: opacity 0.3s ease-out;
-        }
-        .flash-active { opacity: 0.4 !important; transition: none !important; }
-        
-        .toggle-checkbox:checked { right: 0; border-color: #3b82f6; }
-        .toggle-checkbox:checked + .toggle-label { background-color: #3b82f6; }
-
-        input[type=number]::-webkit-inner-spin-button, 
-        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-        input[type=number] { -moz-appearance: textfield; }
-        
-        #help-modal-backdrop { background-color: rgba(15, 23, 42, 0.8); backdrop-filter: blur(4px); }
-
-        body.app-locked .editor-panel { opacity: 0.5; pointer-events: none; filter: grayscale(50%); transition: all 0.3s ease; }
-        body.app-locked .interactive-note, body.app-locked .interactive-text, body.app-locked .beat-hitbox { pointer-events: none; }
-    </style>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#0f172a" />
+    <title>METRÓNOMO PRO — Explora, construye y domina el ritmo.</title>
+    <link rel="icon" type="image/jpeg" href="ICO.jpg" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="bg-slate-200 min-h-screen text-slate-800 font-sans p-2 md:p-8 flex flex-col items-center overflow-x-hidden transition-all duration-300">
-
-    <div id="flash-overlay"></div>
-
-    <!-- MODAL DE AYUDA -->
-    <div id="help-modal-backdrop" class="fixed inset-0 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
-        <div class="bg-white w-11/12 max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl p-6 md:p-8 transform scale-95 transition-transform duration-300" id="help-modal-content">
-            <div class="flex justify-between items-center border-b border-slate-200 pb-4 mb-6">
-                <h2 class="text-2xl md:text-3xl font-black text-slate-800">Manual y Atajos <kbd class="bg-slate-100 border border-slate-300 text-xs px-2 py-1 rounded ml-2 text-slate-500">H</kbd></h2>
-                <button id="close-help-btn" class="text-slate-400 hover:text-red-500 transition-colors">
-                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
+<body>
+    <!-- INTRO DE INICIO (5 SEGUNDOS) CON IMAGEN ICO.jpg Y CRÉDITOS -->
+    <div id="splash-intro" role="dialog" aria-label="Bienvenida">
+        <div class="splash-card">
+            <div class="splash-logo-wrap">
+                <img src="ICO.jpg" alt="Logo Metrónomo" class="splash-logo" />
             </div>
-            
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 text-sm text-slate-600">
-                <div>
-                    <h3 class="text-lg font-bold text-blue-600 mb-3 uppercase tracking-wider">Conceptos Core</h3>
-                    <ul class="space-y-4">
-                        <li><strong class="text-slate-800">1. Pistas como Pestañas:</strong> Usa los botones superiores (PISTA A / PISTA B) para alternar qué capa estás viendo y editando. La Pista B suena más grave para las polirritmias.</li>
-                        <li><strong class="text-slate-800">2. Subdivisión Anidada:</strong> Selecciona el compás en la parte inferior, define una Base (ej. 2 Corcheas) y luego anida fracciones. Ej: Fracción 1 en "3" y Fracción 2 en "2" crea un seisillo mixto de 3+2.</li>
-                        <li><strong class="text-slate-800">3. Inteligencia Solkattu:</strong> El texto se adapta automáticamente a tus acentos. <strong>Clic en el texto directamente en la pauta</strong> para rotar las sílabas (Ej. 5 notas alternan entre TaDiGiNaThom, 3+2 o 2+3).</li>
-                        <li><strong class="text-slate-800">4. Interfaz Desligada:</strong> La pauta SVG arriba muestra el progreso del metrónomo mediante un destello de luz y *Auto-Scroll*, pero tu <strong>selección de edición</strong> permanece estática donde hagas clic.</li>
-                        <li><strong class="text-slate-800">5. Bloqueo de Interfaz:</strong> Usa el candado o la tecla "L" para congelar el panel de edición, evitando accidentes en pantallas táctiles mientras ensayas.</li>
-                    </ul>
-                </div>
-                
-                <div class="bg-slate-50 p-6 rounded-xl border border-slate-200">
-                    <h3 class="text-lg font-bold text-amber-600 mb-3 uppercase tracking-wider">Atajos de Teclado Globales</h3>
-                    <p class="text-xs text-slate-400 mb-4 italic">Se desactivan si estás escribiendo el BPM manualmente.</p>
-                    <table class="w-full text-left">
-                        <tbody class="divide-y divide-slate-200">
-                            <tr><td class="py-2"><kbd class="bg-white border border-slate-300 shadow-sm px-2 py-1 rounded font-mono font-bold text-slate-700">Espacio</kbd></td><td class="py-2">Reproducir / Detener</td></tr>
-                            <tr><td class="py-2"><kbd class="bg-white border border-slate-300 shadow-sm px-2 py-1 rounded font-mono font-bold text-slate-700">T</kbd></td><td class="py-2">Tap Tempo</td></tr>
-                            <tr><td class="py-2"><kbd class="bg-white border border-slate-300 shadow-sm px-2 py-1 rounded font-mono font-bold text-slate-700">L</kbd></td><td class="py-2">Bloquear/Desbloquear Interfaz</td></tr>
-                            <tr><td class="py-2"><kbd class="bg-white border border-slate-300 shadow-sm px-2 py-1 rounded font-mono font-bold text-slate-700">M</kbd></td><td class="py-2">Modo Foco (Mostrar/Ocultar Pauta)</td></tr>
-                            <tr><td class="py-2"><kbd class="bg-white border border-slate-300 shadow-sm px-2 py-1 rounded font-mono font-bold text-slate-700">A</kbd> / <kbd class="bg-white border border-slate-300 shadow-sm px-2 py-1 rounded font-mono font-bold text-slate-700">B</kbd></td><td class="py-2">Alternar Pista A / Pista B</td></tr>
-                            <tr><td class="py-2"><kbd class="bg-white border border-slate-300 shadow-sm px-2 py-1 rounded font-mono font-bold text-slate-700">F</kbd></td><td class="py-2">Toggle Flash Visual</td></tr>
-                            <tr><td class="py-2"><kbd class="bg-white border border-slate-300 shadow-sm px-2 py-1 rounded font-mono font-bold text-slate-700">E</kbd></td><td class="py-2">Toggle Entrenador Silencios</td></tr>
-                            <tr><td class="py-2"><kbd class="bg-white border border-slate-300 shadow-sm px-2 py-1 rounded font-mono font-bold text-slate-700">S</kbd></td><td class="py-2">Mostrar/Ocultar Solkattu</td></tr>
-                            <tr><td class="py-2"><kbd class="bg-white border border-slate-300 shadow-sm px-2 py-1 rounded font-mono font-bold text-slate-700">↑</kbd> / <kbd class="bg-white border border-slate-300 shadow-sm px-2 py-1 rounded font-mono font-bold text-slate-700">↓</kbd></td><td class="py-2">Subir/Bajar BPM (+1 / -1)</td></tr>
-                        </tbody>
-                    </table>
-                </div>
+            <span class="splash-badge">Estudio Rítmico Profesional</span>
+            <h1 class="splash-title">METRÓNOMO <span class="splash-title-accent">PRO</span></h1>
+            <p class="splash-subtitle">Explora, construye y domina el ritmo.</p>
+
+            <div class="splash-progress-track">
+                <div class="splash-progress-bar"></div>
+            </div>
+
+            <div class="splash-credits">
+                <span class="splash-author-label">Creado y Desarrollado por</span>
+                <span class="splash-author-name">Juan Miguel Ríos Redondo</span>
+                <span class="splash-refs">Entrenamiento rítmico progresivo · Subdivisión, Polirritmia y Solkattu</span>
             </div>
         </div>
     </div>
 
-    <div class="w-full max-w-7xl bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col border border-slate-300 relative z-10">
-        
-        <!-- Header con Botones de Utilidad adaptables -->
-        <div class="bg-slate-900 text-white pt-4 pb-6 md:py-8 flex flex-col items-center relative border-b border-slate-800 w-full">
-            
-            <div class="w-full flex justify-end px-4 mb-2 md:absolute md:top-4 md:right-4 md:mb-0 md:px-0 z-20 gap-2">
-                <button id="btn-lock" class="text-[10px] md:text-xs font-bold uppercase tracking-widest text-slate-300 hover:text-amber-400 transition-colors border border-slate-600 hover:border-amber-400 px-3 py-1.5 rounded-md bg-slate-800/90 cursor-pointer flex items-center gap-1 shadow" title="Bloquear Edición (L)">
-                    <svg id="icon-unlocked" class="w-3 h-3 md:w-4 md:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"></path></svg>
-                    <svg id="icon-locked" class="w-3 h-3 md:w-4 md:h-4 hidden text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
-                    <span id="text-lock">Abierto</span>
-                </button>
-                <button id="btn-help" class="text-[10px] md:text-xs font-bold uppercase tracking-widest text-slate-300 hover:text-white transition-colors border border-slate-600 hover:border-slate-400 px-3 py-1.5 rounded-md bg-slate-800/90 cursor-pointer flex items-center gap-1 shadow" title="Ayuda y Atajos (H)">
-                    <svg class="w-3 h-3 md:w-4 md:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> Ayuda
-                </button>
-                <button id="btn-reset" class="text-[10px] md:text-xs font-bold uppercase tracking-widest text-slate-300 hover:text-red-400 transition-colors border border-slate-600 hover:border-red-400 px-3 py-1.5 rounded-md bg-slate-800/90 cursor-pointer shadow">
-                    Reset
-                </button>
+    <!-- Flash Visual Overlay (Beat 1 / Sam) -->
+    <div id="flash-overlay" aria-hidden="true"></div>
+
+    <div class="app-shell">
+        <!-- HEADER REDISEÑADO -->
+        <header class="app-header">
+            <div class="header-brand">
+                <img src="ICO.jpg" alt="ICO" class="header-logo" />
+                <div class="header-brand-text">
+                    <h1 class="app-title">METRÓNOMO <span class="title-pill">PRO</span></h1>
+                    <p class="app-subtitle">Explora, construye y domina el ritmo.</p>
+                </div>
             </div>
 
-            <h1 class="text-3xl md:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400 uppercase drop-shadow-sm mt-1 md:mt-0">Metrónomo</h1>
-        </div>
+            <div class="header-actions">
+                <button type="button" id="btn-training" class="util-btn btn-training" title="Currículo, Progreso y Generador Aleatorio">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                    <span>Entrenamiento</span>
+                </button>
+                <button type="button" id="btn-routines" class="util-btn" title="Secuenciador de Rutinas de Estudio">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                    <span>Rutinas</span>
+                </button>
+                <button type="button" id="btn-presets" class="util-btn" title="Mis Presets guardados (JSON)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                    <span>Presets</span>
+                </button>
+                <button type="button" id="btn-theme" class="util-btn" title="Cambiar entre Modo Claro y Modo Oscuro">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                    <span>Modo Oscuro</span>
+                </button>
+                <button type="button" id="btn-lock" class="util-btn" title="Bloquear edición (Tecla L)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <span>Bloquear</span>
+                </button>
+                <button type="button" id="btn-reset" class="util-btn btn-danger" title="Reiniciar configuración">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                    <span>Reset</span>
+                </button>
+                <button type="button" id="btn-help" class="util-btn" title="Glosario completo, guía y atajos">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    <span>Ayuda</span>
+                </button>
+            </div>
+        </header>
 
-        <div class="p-3 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6 bg-slate-50 w-full overflow-hidden">
-            
-            <!-- PANEL SUPERIOR: NOTACIÓN FULL WIDTH -->
-            <div class="lg:col-span-12 flex flex-col max-w-full">
-                
-                <div class="flex w-full bg-slate-800 rounded-t-xl overflow-hidden border border-slate-700 border-b-0 shadow-sm relative z-20">
-                    <button id="track-a-btn" class="track-tab active-a flex-1 py-3 md:py-4 font-bold text-xs md:text-sm tracking-widest uppercase text-white relative z-10 editor-panel">PISTA A</button>
-                    <button id="track-b-btn" class="track-tab flex-1 py-3 md:py-4 font-bold text-xs md:text-sm tracking-widest uppercase bg-slate-900 text-slate-500 hover:bg-slate-800 relative z-10 editor-panel">
-                        PISTA B <span id="track-b-status" class="ml-1 md:ml-2 text-[9px] md:text-[10px] bg-slate-800 px-1.5 md:px-2 py-0.5 rounded text-slate-400 border border-slate-700">OFF</span>
+        <!-- MAIN WORKSPACE -->
+        <main class="app-grid">
+            <!-- BANNER DE RUTINA ACTIVA (PLAYLIST) -->
+            <section id="routine-banner" class="col-full routine-banner hidden">
+                <div id="routine-banner-text" style="font-size:12px;"></div>
+                <div class="beat-tools">
+                    <button type="button" id="btn-routine-next" class="util-btn">Siguiente ⏭</button>
+                    <button type="button" id="btn-routine-stop" class="util-btn btn-danger">Detener Rutina</button>
+                </div>
+            </section>
+
+            <!-- BANNER DE EJERCICIO ACTIVO -->
+            <section id="exercise-banner" class="col-full exercise-banner hidden">
+                <div class="exercise-banner-top">
+                    <div>
+                        <div id="ex-banner-title" class="exercise-banner-title">Ejercicio Activo</div>
+                        <div id="ex-banner-source" style="font-size:10px; color:#a7f3d0; font-style:italic;"></div>
+                    </div>
+                    <button type="button" id="btn-close-banner" class="util-btn" style="padding:4px 8px;">Ocultar guía</button>
+                </div>
+                <div id="ex-banner-desc" class="exercise-banner-meta"></div>
+                <div id="ex-banner-method" class="exercise-banner-method"></div>
+            </section>
+
+            <!-- MONITOR DE PARTITURA MULTI-SISTEMA (4 COMPASES POR FILA) / MODO FOCO -->
+            <section class="col-full">
+                <div class="track-tabs">
+                    <button type="button" id="tab-track-a" class="track-tab active-a">
+                        <span>Pista A · Principal</span>
+                    </button>
+                    <button type="button" id="tab-track-b" class="track-tab">
+                        <span>Pista B · Polirritmia</span>
+                        <span id="badge-track-b" class="track-badge">OFF</span>
                     </button>
                 </div>
 
-                <div class="bg-slate-900 rounded-b-xl p-3 md:p-5 text-white shadow-inner relative flex flex-col border border-slate-800 border-t-0 w-full rounded-tr-none rounded-tl-none" id="notation-container">
-                    
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-3 gap-3">
-                        <div>
-                            <h2 class="text-[10px] md:text-xs uppercase tracking-widest text-slate-400 font-bold inline-block">Monitor de Reproducción</h2>
+                <div class="monitor-box">
+                    <div class="monitor-header">
+                        <div class="monitor-label">
+                            <span id="monitor-track-label">PISTA A · PRINCIPAL (4T)</span>
+                            <span id="ratio-pill" class="ratio-pill hidden">POLIRRITMIA 3:4</span>
+                            <span id="system-cue-pill" class="system-return-pill hidden">SISTEMA 1 / 2</span>
                         </div>
-                        <button id="toggle-view-btn" class="text-[9px] md:text-xs font-bold text-blue-400 hover:text-blue-300 uppercase tracking-wider bg-slate-800 px-3 py-1.5 rounded-md border border-slate-700 transition-colors w-full sm:w-auto" title="Modo Foco (M)">
-                            Modo Foco (Ocultar Pauta)
-                        </button>
-                    </div>
-                    
-                    <div id="svg-wrapper" class="w-full max-w-full bg-slate-50 rounded-lg mb-2 overflow-x-auto overflow-y-hidden border-2 border-slate-700/50 hide-scrollbar scroll-smooth">
-                        <svg id="notation-svg" class="h-[150px] md:h-[180px] min-w-full">
-                            <defs>
-                                <g id="n-head">
-                                    <ellipse cx="0" cy="0" rx="6" ry="4.5" transform="rotate(-25)" />
-                                </g>
-                                <g id="n-rest-4">
-                                    <path d="M-4,-12 L4,-4 L-2,2 L4,10 C-2,16 -6,10 -2,6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                </g>
-                                <g id="n-rest-8">
-                                    <path d="M-2,-10 C2,-12 6,-8 2,-2 C-1,2 -4,8 -6,14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-                                    <circle cx="-2" cy="-9" r="2.5" fill="currentColor"/>
-                                </g>
-                                <path id="n-flag" d="M0,0 C6,4 8,15 2,22 C6,15 3,5 0,0 Z" fill="currentColor"/>
-                            </defs>
-                            <g id="svg-layer"></g>
-                        </svg>
+                        <div class="monitor-actions">
+                            <button type="button" id="btn-dual-view" class="monitor-btn hidden" title="Mostrar Pista A y Pista B apiladas simultáneamente">Vista Dual</button>
+                            <button type="button" id="btn-cursor-toggle" class="monitor-btn is-active" title="Activar o desactivar cursor y seguimiento automático">Cursor: ON</button>
+                            <button type="button" id="btn-toggle-track-b" class="monitor-btn">Activar Pista B</button>
+                            <button type="button" id="btn-focus-mode" class="monitor-btn">Modo Foco</button>
+                        </div>
                     </div>
 
-                    <div id="simple-tracker" class="w-full bg-slate-800 rounded-lg py-6 md:py-10 hidden overflow-x-auto hide-scrollbar scroll-smooth relative">
-                        <!-- Círculos inyectados por JS -->
+                    <div id="svg-scroll-wrapper" class="svg-wrapper">
+                        <svg id="notation-svg" xmlns="http://www.w3.org/2000/svg"></svg>
                     </div>
-                    
-                    <div id="trainer-alert" class="w-full bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[10px] md:text-xs font-bold uppercase tracking-widest text-center py-2 rounded-lg mt-2 hidden transition-all">
-                        Entrenador de Silencios: Muteado (Compás 4)
+
+                    <div id="simple-beat-tracker" class="simple-tracker hidden hide-scrollbar">
+                        <div id="simple-tracker-row" class="simple-tracker-row"></div>
+                    </div>
+
+                    <div class="trainer-alerts">
+                        <div id="trainer-alert" class="status-banner silence-alert hidden"></div>
+                        <div id="speed-alert" class="status-banner speed-alert hidden"></div>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <!-- PANEL IZQUIERDO: CONTROLES MAESTROS -->
-            <div class="lg:col-span-4 flex flex-col space-y-4">
-                
-                <div class="bg-white p-4 md:p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col relative overflow-hidden" id="bpm-container">
-                    <div class="flex items-end justify-center space-x-1 mb-2 relative z-10">
-                        <input type="number" id="bpm-input" value="120" min="30" max="300" class="text-6xl md:text-7xl font-black text-slate-800 tabular-nums tracking-tighter bg-transparent w-32 md:w-36 text-center outline-none border-b-4 border-transparent hover:border-slate-200 focus:border-blue-500 transition-colors py-1 cursor-text" title="Escribir BPM manual">
-                        <span class="text-sm md:text-xl text-slate-500 font-bold pb-2 md:pb-4">BPM</span>
-                    </div>
-                    
-                    <div class="w-full flex items-center space-x-2 md:space-x-3 mt-2 relative z-10">
-                        <button id="btn-minus" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-xl font-bold transition-colors border border-slate-200 flex items-center justify-center" title="Bajar BPM (Flecha Abajo)">-</button>
-                        <input type="range" id="bpm-slider" min="30" max="300" value="120" class="w-full">
-                        <button id="btn-plus" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-xl font-bold transition-colors border border-slate-200 flex items-center justify-center" title="Subir BPM (Flecha Arriba)">+</button>
-                    </div>
-
-                    <button id="tap-btn" class="mt-4 md:mt-5 w-full py-2.5 md:py-3 rounded-lg border-2 border-dashed border-slate-300 text-slate-500 font-bold uppercase tracking-wider hover:border-blue-400 hover:text-blue-600 transition-colors focus:outline-none relative z-10 bg-white/50 backdrop-blur-sm text-[11px] md:text-sm" title="Tap Tempo (T)">
-                        TAP TEMPO
-                    </button>
-                </div>
-
-                <div class="editor-panel w-full flex justify-between items-center bg-white p-3 md:p-4 rounded-xl shadow-sm border border-slate-200">
-                    <span class="font-bold text-slate-700 uppercase text-[10px] md:text-xs tracking-widest leading-tight">Tiempos<br>Compás</span>
-                    <div class="flex items-center space-x-2">
-                        <button id="beats-minus" class="w-7 h-7 md:w-8 md:h-8 rounded text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold text-base md:text-lg border border-slate-200 flex items-center justify-center">-</button>
-                        <span id="beats-display" class="w-6 md:w-8 text-center font-black text-lg md:text-2xl text-slate-800">4</span>
-                        <button id="beats-plus" class="w-7 h-7 md:w-8 md:h-8 rounded text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold text-base md:text-lg border border-slate-200 flex items-center justify-center">+</button>
-                    </div>
-                </div>
-
-                <!-- PANEL DE MEZCLA -->
-                <div class="editor-panel bg-white rounded-xl p-4 md:p-5 shadow-sm border border-slate-200 flex flex-col space-y-4">
-                    <span class="font-bold text-slate-400 uppercase text-[9px] md:text-[10px] tracking-widest border-b border-slate-100 pb-2">Mixer y Preferencias</span>
-                    
-                    <div class="space-y-2 md:space-y-3">
-                        <div class="flex items-center justify-between text-[10px] md:text-xs">
-                            <span class="font-bold text-red-500 w-12 md:w-16">Acento</span>
-                            <input type="range" id="vol-accent" min="0" max="100" value="100" class="mixer-slider w-full ml-2" title="Volumen logarítmico">
-                        </div>
-                        <div class="flex items-center justify-between text-[10px] md:text-xs">
-                            <span class="font-bold text-blue-500 w-12 md:w-16">Normal</span>
-                            <input type="range" id="vol-normal" min="0" max="100" value="70" class="mixer-slider w-full ml-2" title="Volumen logarítmico">
-                        </div>
-                        <div class="flex items-center justify-between text-[10px] md:text-xs">
-                            <span class="font-bold text-slate-500 w-12 md:w-16">Pista B</span>
-                            <input type="range" id="vol-trackB" min="0" max="100" value="50" class="mixer-slider w-full ml-2" title="Volumen logarítmico">
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col space-y-2 md:space-y-3 pt-3 border-t border-slate-100">
-                        <div class="flex items-center justify-between" title="Mostrar/Ocultar Solkattu en partitura (S)">
-                            <span class="text-[10px] md:text-xs font-bold text-slate-600">Mostrar Solkattu</span>
-                            <div class="relative inline-block w-8 md:w-10 mr-1 md:mr-2 align-middle select-none">
-                                <input type="checkbox" id="toggle-solkattu" checked class="toggle-checkbox absolute block w-4 h-4 md:w-5 md:h-5 rounded-full bg-white border-4 appearance-none cursor-pointer z-10 transition-all duration-200"/>
-                                <label for="toggle-solkattu" class="toggle-label block overflow-hidden h-4 md:h-5 rounded-full bg-slate-300 cursor-pointer transition-colors duration-200"></label>
-                            </div>
-                        </div>
-                        <div class="flex items-center justify-between" title="Toggle Flash Visual en T1 (F)">
-                            <span class="text-[10px] md:text-xs font-bold text-slate-600">Flash Visual (T1)</span>
-                            <div class="relative inline-block w-8 md:w-10 mr-1 md:mr-2 align-middle select-none">
-                                <input type="checkbox" id="toggle-flash" class="toggle-checkbox absolute block w-4 h-4 md:w-5 md:h-5 rounded-full bg-white border-4 appearance-none cursor-pointer z-10 transition-all duration-200"/>
-                                <label for="toggle-flash" class="toggle-label block overflow-hidden h-4 md:h-5 rounded-full bg-slate-300 cursor-pointer transition-colors duration-200"></label>
-                            </div>
-                        </div>
-                        <div class="flex items-center justify-between" title="Toggle Entrenador de Silencios (E)">
-                            <span class="text-[10px] md:text-xs font-bold text-slate-600">Silenciar compás 4</span>
-                            <div class="relative inline-block w-8 md:w-10 mr-1 md:mr-2 align-middle select-none">
-                                <input type="checkbox" id="toggle-trainer" class="toggle-checkbox absolute block w-4 h-4 md:w-5 md:h-5 rounded-full bg-white border-4 appearance-none cursor-pointer z-10 transition-all duration-200"/>
-                                <label for="toggle-trainer" class="toggle-label block overflow-hidden h-4 md:h-5 rounded-full bg-slate-300 cursor-pointer transition-colors duration-200"></label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <button id="play-btn" class="w-full py-5 md:py-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xl md:text-2xl shadow-[0_4px_15px_rgba(37,99,235,0.4)] transition-all transform hover:-translate-y-1 active:translate-y-0 active:shadow-none flex justify-center items-center gap-2 md:gap-3" title="Play/Stop (Espacio)">
-                    <svg id="icon-play" class="w-6 h-6 md:w-8 md:h-8" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
-                    <svg id="icon-stop" class="w-6 h-6 md:w-8 md:h-8 hidden" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clip-rule="evenodd"></path></svg>
-                    <span id="play-text">INICIAR</span>
+            <!-- COLUMNA IZQUIERDA: TEMPO, COMPÁS, MEZCLADOR Y ENTRENADORES -->
+            <aside class="col-left stack">
+                <button type="button" id="btn-play" class="play-btn">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    <span>INICIAR</span>
                 </button>
-            </div>
 
-            <!-- PANEL DERECHO: CONSTRUCTOR DE EDICIÓN -->
-            <div class="lg:col-span-8 flex flex-col space-y-4 overflow-hidden editor-panel">
-                
-                <div class="bg-white rounded-xl p-3 md:p-4 border border-slate-200 shadow-sm max-w-full">
-                    <span class="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-2">Tiempos del Compás a Editar</span>
-                    <!-- GRID DE TIEMPOS APLICADA AQUÍ -->
-                    <div class="grid grid-cols-4 sm:grid-cols-8 gap-1.5 md:gap-2 w-full" id="beat-tabs-container"></div>
+                <!-- TEMPO, ITALIANO & LAYA -->
+                <div class="card">
+                    <div class="card-title">
+                        <span>Tempo · Italiano &amp; Laya</span>
+                        <span>20–400 BPM</span>
+                    </div>
+                    <div class="bpm-row">
+                        <input type="number" id="bpm-input" min="20" max="400" value="60" aria-label="BPM" />
+                        <span class="bpm-unit">BPM</span>
+                    </div>
+                    <div id="italian-tempo-tag" class="italian-tag">Larghetto (60–65 BPM)</div>
+                    <div id="laya-tag" class="laya-tag">Madhya Laya (Medio · 47–68 BPM)</div>
+
+                    <div class="slider-row">
+                        <button type="button" id="bpm-minus" class="circle-btn" aria-label="Bajar BPM">−</button>
+                        <input type="range" id="bpm-slider" min="20" max="400" value="60" aria-label="Control deslizante BPM" />
+                        <button type="button" id="bpm-plus" class="circle-btn" aria-label="Subir BPM">+</button>
+                    </div>
+
+                    <button type="button" id="btn-tap" class="tap-btn">Tap Tempo (Tecla T)</button>
                 </div>
 
-                <div class="bg-white rounded-xl p-4 md:p-6 border border-slate-200 shadow-sm flex-grow max-w-full flex flex-col">
-                    <div class="flex justify-between items-center mb-3 md:mb-5">
-                        <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-1 w-full">1. División Base del Tiempo</span>
+                <!-- COMPÁS Y POLIRRITMIA INDEPENDIENTE -->
+                <div class="card">
+                    <div class="card-title">
+                        <span>Estructura de Compás / Tala</span>
                     </div>
-                    
-                    <div class="mb-5 md:mb-6 grid grid-cols-2 sm:flex sm:flex-wrap gap-2" id="base-selectors"></div>
-
-                    <div id="nested-subdivision-panel" class="mb-5 md:mb-6 p-3 bg-slate-50 rounded-lg border border-slate-200">
-                        <span class="text-[10px] md:text-xs font-bold text-slate-600 uppercase tracking-widest block mb-3">2. Subdivisión Anidada</span>
-                        <div class="flex gap-2 md:gap-3 overflow-x-auto pb-1 hide-scrollbar" id="nested-controls-container"></div>
+                    <div class="inline-control">
+                        <span class="control-label">Compás</span>
+                        <select id="select-meter" class="select-input" style="max-width:190px;">
+                            <option value="custom">Personalizado</option>
+                            <optgroup label="Compases Simples">
+                                <option value="2/4">2/4 · Binario Simple</option>
+                                <option value="3/4">3/4 · Ternario Simple</option>
+                                <option value="4/4" selected>4/4 · Cuaternario Simple</option>
+                                <option value="2/2">2/2 · Alla Breve</option>
+                                <option value="3/2">3/2 · Ternario de Blanca</option>
+                                <option value="4/2">4/2 · Cuaternario de Blanca</option>
+                            </optgroup>
+                            <optgroup label="Compases Compuestos (Subdiv. 3)">
+                                <option value="6/8">6/8 · Binario Compuesto (2×3)</option>
+                                <option value="9/8">9/8 · Ternario Compuesto (3×3)</option>
+                                <option value="12/8">12/8 · Cuaternario Compuesto (4×3)</option>
+                                <option value="6/4">6/4 · Binario Compuesto (2×3)</option>
+                                <option value="9/4">9/4 · Ternario Compuesto (3×3)</option>
+                                <option value="12/4">12/4 · Cuaternario Compuesto (4×3)</option>
+                            </optgroup>
+                            <optgroup label="Amalgama / Irregulares / Aksak">
+                                <option value="5/4-32">5/4 · Amalgama (3+2)</option>
+                                <option value="5/4-23">5/4 · Amalgama (2+3)</option>
+                                <option value="5/8-32">5/8 · Irregular (3+2)</option>
+                                <option value="7/4-43">7/4 · Amalgama (4+3)</option>
+                                <option value="7/8-223">7/8 · Aksak (2+2+3)</option>
+                                <option value="7/8-322">7/8 · Aksak (3+2+2)</option>
+                                <option value="8/8-332">8/8 · Aksak / Tresillo (3+3+2)</option>
+                                <option value="9/8-2223">9/8 · Aksak (2+2+2+3)</option>
+                                <option value="10/8-3322">10/8 · Irregular (3+3+2+2)</option>
+                                <option value="11/8-3332">11/8 · Irregular (3+3+3+2)</option>
+                                <option value="15/8">15/8 · Quíntuple Compuesto (5×3)</option>
+                            </optgroup>
+                        </select>
                     </div>
-
-                    <div class="flex-grow">
-                        <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-widest block mb-3">3. Editar Estado Interno</span>
-                        <div class="flex gap-1 md:gap-2 w-full flex-wrap" id="pattern-builder"></div>
-                        
-                        <div class="flex gap-3 mt-5 md:mt-6 text-[9px] md:text-[10px] font-bold text-slate-500 justify-center flex-wrap uppercase tracking-wider bg-slate-50 p-2 rounded border border-slate-100">
-                            <span class="flex items-center gap-1 md:gap-1.5"><div class="w-3 h-3 bg-red-500 rounded-sm shadow-inner"></div> Acento</span>
-                            <span class="flex items-center gap-1 md:gap-1.5"><div class="w-3 h-3 bg-blue-500 rounded-sm shadow-inner"></div> Normal</span>
-                            <span class="flex items-center gap-1 md:gap-1.5"><div class="w-3 h-3 bg-purple-500 rounded-sm shadow-inner"></div> Ligadura</span>
-                            <span class="flex items-center gap-1 md:gap-1.5"><div class="w-3 h-3 bg-slate-100 border border-slate-300 rounded-sm"></div> Silencio</span>
+                    <div class="toggle-row">
+                        <span>Abreviar 4/4 (C) y 2/2 (Alla Breve)</span>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-abbr-sig" />
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+                    <div class="inline-control">
+                        <span class="control-label">Tiempos Pista A</span>
+                        <div class="counter-group">
+                            <button type="button" id="beats-minus" class="square-btn">−</button>
+                            <span id="beats-display" class="counter-val">4</span>
+                            <button type="button" id="beats-plus" class="square-btn">+</button>
                         </div>
                     </div>
+
+                    <div id="track-b-poly-section" class="stack hidden" style="gap:8px; padding-top:6px; border-top:1px solid var(--border-color);">
+                        <div class="inline-control">
+                            <span class="control-label text-emerald">Modo Pista B</span>
+                            <select id="select-track-b-mode" class="select-input" style="max-width:190px;">
+                                <option value="sync">Sincronizado (igual a A)</option>
+                                <option value="polymeter">Polimetría (compases distintos)</option>
+                                <option value="poly">Polirritmia a:b (misma duración)</option>
+                            </select>
+                        </div>
+                        <div id="track-b-beats-row" class="inline-control hidden">
+                            <span class="control-label text-emerald">Tiempos Pista B</span>
+                            <div class="counter-group">
+                                <button type="button" id="beats-b-minus" class="square-btn">−</button>
+                                <span id="beats-b-display" class="counter-val text-emerald">3</span>
+                                <button type="button" id="beats-b-plus" class="square-btn">+</button>
+                            </div>
+                        </div>
+                        <div id="polymeter-info" class="sub-config hidden" style="justify-content:center; text-align:center; font-weight:700; color:var(--accent-emerald);"></div>
+                    </div>
                 </div>
 
-            </div>
-        </div>
+                <!-- MEZCLADOR, TIMBRES Y VOZ SOLKATTU -->
+                <div class="card">
+                    <div class="card-title">
+                        <span>Mezclador, Timbre &amp; Voz</span>
+                    </div>
+                    <div class="mixer-row">
+                        <span class="mixer-label text-blue">Pista A</span>
+                        <input type="range" id="vol-a" class="mixer-slider" min="0" max="1" step="0.05" value="1" />
+                    </div>
+                    <div class="mixer-row">
+                        <span class="mixer-label text-emerald">Pista B</span>
+                        <input type="range" id="vol-b" class="mixer-slider" min="0" max="1" step="0.05" value="0.85" />
+                    </div>
+                    <div class="mixer-row">
+                        <span class="mixer-label text-red">Pulso Tala</span>
+                        <input type="range" id="vol-pulse" class="mixer-slider" min="0" max="1" step="0.05" value="0.5" />
+                    </div>
 
-        <footer class="text-center py-4 md:py-5 text-slate-400 text-[9px] md:text-[10px] font-semibold uppercase tracking-widest border-t border-slate-200 bg-slate-50">
-            Diseño y Arquitectura por <span class="text-slate-700 font-bold">Juan Miguel Rios Redondo</span>
+                    <div class="inline-control" style="padding-top:4px;">
+                        <span class="control-label">Sonido</span>
+                        <select id="select-timbre" class="select-input">
+                            <option value="woodblock">Woodblock (Madera)</option>
+                            <option value="clave">Clave</option>
+                            <option value="rimshot">Rimshot (Aro)</option>
+                            <option value="cowbell">Cencerro (Cowbell)</option>
+                            <option value="hihat">Hi-Hat</option>
+                            <option value="digital">Click Digital</option>
+                            <option value="solkattu">Solo Voz Solkattu (Síntesis)</option>
+                        </select>
+                    </div>
+
+                    <div class="toggle-row">
+                        <span>Voz Solkattu sintetizada (Mezcla)</span>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-solkattu-voice" />
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="toggle-row">
+                        <span>Diferenciar altura (Sam / Acento / B)</span>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-pitch-diff" checked />
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- ENTRENADORES -->
+                <div class="card">
+                    <div class="card-title">
+                        <span>Entrenadores &amp; Ayudas</span>
+                    </div>
+
+                    <div class="toggle-row">
+                        <span>Cursor visual y seguimiento vertical</span>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-cursor" checked />
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="toggle-row">
+                        <span>Entrenador de Silencios</span>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-silence" />
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+                    <div id="silence-config" class="sub-config hidden">
+                        <span>Activos:</span>
+                        <input type="number" id="silence-play-bars" class="mini-num" min="1" max="16" value="3" />
+                        <span>Mudos:</span>
+                        <input type="number" id="silence-mute-bars" class="mini-num" min="1" max="8" value="1" />
+                        <label style="display:inline-flex; align-items:center; gap:4px; margin-left:auto; cursor:pointer;">
+                            <input type="checkbox" id="toggle-silence-random" />
+                            <span>Aleatorio</span>
+                        </label>
+                    </div>
+
+                    <div class="toggle-row">
+                        <span>Acelerador Progresivo (Accelerando)</span>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-speed-trainer" />
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+                    <div id="speed-config" class="sub-config hidden">
+                        <span>+BPM:</span>
+                        <input type="number" id="speed-step-bpm" class="mini-num" min="1" max="30" value="4" />
+                        <span>cada</span>
+                        <input type="number" id="speed-every-bars" class="mini-num" min="1" max="32" value="4" />
+                        <span>comp. hasta</span>
+                        <input type="number" id="speed-target-bpm" class="mini-num" min="20" max="400" value="100" />
+                    </div>
+
+                    <div class="toggle-row">
+                        <span>Flash visual en Tiempo 1 (Sam)</span>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-flash" />
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-row">
+                        <span>Vibración táctil móvil (Sam / Acentos)</span>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-vibrate" />
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- COLUMNA DERECHA: EDITOR DE TIEMPOS -->
+            <section class="col-right stack editor-panel">
+                <div class="card">
+                    <div class="card-title">
+                        <span id="editing-beat-title">Editando Tiempo 1 (Pista A)</span>
+                        <div class="beat-tools">
+                            <button type="button" id="btn-copy-beat" class="mini-btn" title="Copiar este tiempo">Copiar T</button>
+                            <button type="button" id="btn-paste-beat" class="mini-btn" title="Pegar en el tiempo actual">Pegar T</button>
+                            <button type="button" id="btn-apply-all-beats" class="mini-btn" title="Copiar este tiempo a todo el compás">Aplicar a todos</button>
+                        </div>
+                    </div>
+                    <div id="beat-tabs-container" class="beat-tabs-grid"></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">
+                        <span>Base del Tiempo &amp; Subdivisiones (Gatis / Anidadas)</span>
+                    </div>
+                    <div id="base-selectors" class="base-grid">
+                        <button type="button" class="base-btn active" data-base="1">1 · Simple (Gati)</button>
+                        <button type="button" class="base-btn" data-base="2">2 · Binaria</button>
+                        <button type="button" class="base-btn" data-base="3">3 · Ternaria</button>
+                        <button type="button" class="base-btn" data-base="4">4 · Cuaternaria</button>
+                    </div>
+                    <div id="nested-subdivisions-container" class="nested-box">
+                        <div id="nested-inputs-wrapper" class="nested-row hide-scrollbar"></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">
+                        <span>Articulación de Notas (Clic para ciclar estado)</span>
+                    </div>
+                    <div id="pattern-container" class="pattern-row"></div>
+                    <div class="legend-row">
+                        <span class="legend-item"><span class="legend-swatch" style="background:#ef4444;"></span> &gt; Acento (Inicio de frase Solkattu)</span>
+                        <span class="legend-item"><span class="legend-swatch" style="background:#3b82f6;"></span> • Normal</span>
+                        <span class="legend-item"><span class="legend-swatch" style="background:#8b5cf6;"></span> ⌒ Ligadura (Partición)</span>
+                        <span class="legend-item"><span class="legend-swatch" style="background:#94a3b8;"></span> — Silencio</span>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- FOOTER -->
+        <footer class="app-footer">
+            Diseñado y desarrollado por <strong>Juan Miguel Ríos Redondo</strong> · METRÓNOMO PRO — Explora, construye y domina el ritmo.
         </footer>
     </div>
 
-    <script>
-        // --- 1. GLOBAL STATE ---
-        let currentBPM = 120;
-        let beatsPerBar = 4;
-        let isFocusMode = false;
-        let isAppLocked = false; 
-        
-        let volAccent = 1.0, volNormal = 0.7, volTrackB = 0.5;
-        let isFlashOn = false, isTrainerOn = false, isSolkattuOn = true;
-        let globalBarCount = 0;
-        let isMutedByTrainer = false;
-
-        function createDefaultBeat() { return { base: 1, subDivs: [1], states: [2], syllableVariants: {} }; }
-
-        let tracks = { 'A': Array.from({length: 4}, createDefaultBeat), 'B': Array.from({length: 4}, createDefaultBeat) };
-        let activeEditTrack = 'A'; 
-        let isTrackBEnabled = false; 
-        let selectedBeatIndex = 0; 
-        
-        let audioContext = null, isPlaying = false, currentBeat = 0, nextBeatTime = 0.0, timerWorker = null;
-
-        // --- 2. DICTIONARY (Expanded) ---
-        const solkattuDict = {
-            1: [ ["Ta"], ["Tha"] ],
-            2: [ ["Ta", "Ka"], ["Ta", "Ke"] ],
-            3: [ ["Ta", "Ki", "Ta"], ["Ta", "Ki", "Te"] ],
-            4: [ ["Ta", "Ka", "Di", "Mi"], ["Ta", "Ka", "Ju", "Nu"] ],
-            5: [ ["Ta", "Di", "Gi", "Na", "Thom"], ["Ta", "Ki", "Ta", "Ta", "Ka"], ["Ta", "Ka", "Ta", "Ki", "Ta"] ],
-            6: [ ["Ta", "Ki", "Ta", "Ta", "Ki", "Ta"], ["Ta", "Ka", "Di", "Mi", "Ta", "Ka"], ["Ta", "Ka", "Ta", "Ka", "Di", "Mi"] ],
-            7: [ ["Ta", "Ki", "Ta", "Ta", "Ka", "Di", "Mi"], ["Ta", "Ka", "Di", "Mi", "Ta", "Ki", "Ta"] ],
-            8: [ ["Ta", "Ka", "Di", "Mi", "Ta", "Ka", "Di", "Mi"], ["Ta", "Ka", "Di", "Mi", "Ta", "Ka", "Ju", "Nu"] ],
-            9: [ ["Ta", "Ka", "Di", "Mi", "Ta", "Di", "Gi", "Na", "Thom"], ["Ta", "Ki", "Ta", "Ta", "Ki", "Ta", "Ta", "Ki", "Ta"] ]
-        };
-
-        // --- 3. INIT & STORAGE ---
-        function initWorker() {
-            if (timerWorker) return;
-            const workerCode = `let timerID = null; self.onmessage = function(e) { if (e.data === "start") timerID = setInterval(() => postMessage("tick"), 20); else if (e.data === "stop") { clearInterval(timerID); timerID = null; } };`;
-            timerWorker = new Worker(URL.createObjectURL(new Blob([workerCode], {type: 'application/javascript'})));
-            timerWorker.onmessage = function(e) { if (e.data === "tick") scheduler(); };
-        }
-
-        let saveTimeout = null;
-        function saveState() {
-            if(saveTimeout) clearTimeout(saveTimeout);
-            saveTimeout = setTimeout(() => {
-                localStorage.setItem('jmrr_metronome_v17', JSON.stringify({ 
-                    bpm: currentBPM, beats: beatsPerBar, trkA: tracks['A'], trkB: tracks['B'], 
-                    enbB: isTrackBEnabled, vAcc: volAccent, vNorm: volNormal, vTB: volTrackB,
-                    flash: isFlashOn, trainer: isTrainerOn, solk: isSolkattuOn, lock: isAppLocked
-                }));
-            }, 500); 
-        }
-
-        function loadState() {
-            const saved = localStorage.getItem('jmrr_metronome_v17');
-            if (saved) {
-                try {
-                    const s = JSON.parse(saved);
-                    if (s.bpm) currentBPM = s.bpm; if (s.beats) beatsPerBar = s.beats;
-                    if (s.trkA) tracks['A'] = s.trkA; if (s.trkB) tracks['B'] = s.trkB;
-                    if (s.enbB !== undefined) isTrackBEnabled = s.enbB;
-                    if (s.vAcc !== undefined) volAccent = s.vAcc; if (s.vNorm !== undefined) volNormal = s.vNorm;
-                    if (s.vTB !== undefined) volTrackB = s.vTB;
-                    if (s.flash !== undefined) isFlashOn = s.flash; if (s.trainer !== undefined) isTrainerOn = s.trainer;
-                    if (s.solk !== undefined) isSolkattuOn = s.solk;
-                    if (s.lock !== undefined) isAppLocked = s.lock;
-                } catch(e) {}
-            }
-        }
-
-        function resetState() { 
-            localStorage.removeItem('jmrr_metronome_v17'); 
-            currentBPM = 120; beatsPerBar = 4;
-            tracks = { 'A': Array.from({length: 4}, createDefaultBeat), 'B': Array.from({length: 4}, createDefaultBeat) };
-            activeEditTrack = 'A'; isTrackBEnabled = false; selectedBeatIndex = 0;
-            volAccent = 1.0; volNormal = 0.7; volTrackB = 0.5; isFlashOn = false; isTrainerOn = false; isSolkattuOn = true;
-            isAppLocked = false;
-            
-            if(isPlaying) stopMetronome();
-
-            document.getElementById('bpm-input').value = currentBPM;
-            document.getElementById('bpm-slider').value = currentBPM;
-            document.getElementById('beats-display').textContent = beatsPerBar;
-            document.getElementById('vol-accent').value = 100;
-            document.getElementById('vol-normal').value = 70;
-            document.getElementById('vol-trackB').value = 50;
-            document.getElementById('toggle-flash').checked = false;
-            document.getElementById('toggle-trainer').checked = false;
-            document.getElementById('toggle-solkattu').checked = true;
-            
-            updateLockUI();
-            updateTrackUI(); updateBeatTabs(); renderSimpleTracker();
-            if(!isFocusMode) renderNotation();
-        }
-
-        // --- 4. DOM ELEMENTS ---
-        const bpmInput = document.getElementById('bpm-input');
-        const bpmSlider = document.getElementById('bpm-slider');
-        const tapBtn = document.getElementById('tap-btn');
-        const btnReset = document.getElementById('btn-reset');
-        const btnHelp = document.getElementById('btn-help');
-        const btnLock = document.getElementById('btn-lock');
-        const iconUnlocked = document.getElementById('icon-unlocked');
-        const iconLocked = document.getElementById('icon-locked');
-        const textLock = document.getElementById('text-lock');
-        const closeHelpBtn = document.getElementById('close-help-btn');
-        const helpModalBackdrop = document.getElementById('help-modal-backdrop');
-        const helpModalContent = document.getElementById('help-modal-content');
-        const bpmContainer = document.getElementById('bpm-container');
-        const playBtn = document.getElementById('play-btn');
-        const playText = document.getElementById('play-text');
-        const iconPlay = document.getElementById('icon-play');
-        const iconStop = document.getElementById('icon-stop');
-        
-        const trackABtn = document.getElementById('track-a-btn');
-        const trackBBtn = document.getElementById('track-b-btn');
-        const beatTabsContainer = document.getElementById('beat-tabs-container');
-        const baseSelectorsContainer = document.getElementById('base-selectors');
-        const nestedControlsContainer = document.getElementById('nested-controls-container');
-        const patternBuilderContainer = document.getElementById('pattern-builder');
-        const svgLayer = document.getElementById('svg-layer'); 
-        const svgCanvasEl = document.getElementById('notation-svg'); 
-        const svgWrapper = document.getElementById('svg-wrapper');
-        const toggleViewBtn = document.getElementById('toggle-view-btn');
-        const simpleTracker = document.getElementById('simple-tracker');
-        const trainerAlert = document.getElementById('trainer-alert');
-
-        const volAccentEl = document.getElementById('vol-accent');
-        const volNormalEl = document.getElementById('vol-normal');
-        const volTrackBEl = document.getElementById('vol-trackB');
-        const toggleFlashEl = document.getElementById('toggle-flash');
-        const toggleTrainerEl = document.getElementById('toggle-trainer');
-        const toggleSolkattuEl = document.getElementById('toggle-solkattu');
-
-        // --- 5. CORE FUNCTIONS ---
-        function getSolkattuPhrasing(beatData) {
-            const states = beatData.states;
-            if(!beatData.syllableVariants) beatData.syllableVariants = {};
-            const variantsMap = beatData.syllableVariants;
-            const syllables = []; const phraseMeta = []; 
-            
-            let groupStarts = [];
-            for(let i=0; i<states.length; i++) if(states[i] === 2 || i === 0) groupStarts.push(i);
-
-            for(let a = 0; a < groupStarts.length; a++) {
-                let start = groupStarts[a];
-                let end = (a + 1 < groupStarts.length) ? groupStarts[a+1] : states.length;
-                let length = end - start;
-
-                let variantIndex = variantsMap[start] || 0;
-                let options = solkattuDict[length];
-                
-                if(!options) {
-                    let fallbackGroup = [];
-                    let rem = length;
-                    while(rem > 0) {
-                        if (rem >= 4) { fallbackGroup.push("Ta","Ka","Di","Mi"); rem -= 4; }
-                        else if (rem === 3) { fallbackGroup.push("Ta","Ki","Ta"); rem -= 3; }
-                        else if (rem === 2) { fallbackGroup.push("Ta","Ka"); rem -= 2; }
-                        else { fallbackGroup.push("Ta"); rem -= 1; }
-                    }
-                    options = [fallbackGroup];
-                }
-                
-                variantIndex = variantIndex % options.length;
-                let groupSyllables = options[variantIndex];
-
-                for(let i = 0; i < length; i++) {
-                    syllables.push((states[start + i] === 3) ? "—" : groupSyllables[i]);
-                    phraseMeta.push({ startIndex: start, length: length, optionsCount: options.length });
-                }
-            }
-            return { syllables, phraseMeta };
-        }
-
-        function cycleSolkattuVariant(beatIdx, startIdx) {
-            if (isAppLocked) return;
-            const beatData = tracks[activeEditTrack][beatIdx];
-            if(!beatData.syllableVariants) beatData.syllableVariants = {};
-            beatData.syllableVariants[startIdx] = (beatData.syllableVariants[startIdx] || 0) + 1; 
-            if(!isFocusMode) renderNotation(); saveState();
-        }
-
-        function updateTrackUI() {
-            if (activeEditTrack === 'A') {
-                trackABtn.className = "track-tab active-a flex-1 py-3 md:py-4 font-bold text-xs md:text-sm tracking-widest uppercase text-white relative z-10 editor-panel";
-                trackBBtn.className = "track-tab flex-1 py-3 md:py-4 font-bold text-xs md:text-sm tracking-widest uppercase bg-slate-900 text-slate-500 hover:bg-slate-800 relative z-10 editor-panel";
-            } else {
-                trackABtn.className = "track-tab flex-1 py-3 md:py-4 font-bold text-xs md:text-sm tracking-widest uppercase bg-slate-900 text-slate-500 hover:bg-slate-800 relative z-10 editor-panel";
-                trackBBtn.className = "track-tab active-b flex-1 py-3 md:py-4 font-bold text-xs md:text-sm tracking-widest uppercase text-white relative z-10 editor-panel";
-            }
-            const trackBStatus = document.getElementById('track-b-status');
-            if (trackBStatus) {
-                trackBStatus.textContent = isTrackBEnabled ? "ON" : "OFF";
-                trackBStatus.className = isTrackBEnabled ? "ml-1 md:ml-2 text-[9px] md:text-[10px] bg-emerald-500 text-white px-1.5 md:px-2 py-0.5 rounded border border-emerald-400" : "ml-1 md:ml-2 text-[9px] md:text-[10px] bg-slate-800 px-1.5 md:px-2 py-0.5 rounded text-slate-400 border border-slate-700";
-            }
-        }
-
-        function changeBeatsPerBar(newCount) {
-            if(isAppLocked || newCount < 1 || newCount > 16) return;
-            if (newCount > beatsPerBar) {
-                for (let i = beatsPerBar; i < newCount; i++) { tracks['A'].push(createDefaultBeat()); tracks['B'].push(createDefaultBeat()); }
-            } else {
-                tracks['A'] = tracks['A'].slice(0, newCount); tracks['B'] = tracks['B'].slice(0, newCount);
-                if (selectedBeatIndex >= newCount) selectedBeatIndex = newCount - 1;
-            }
-            beatsPerBar = newCount; document.getElementById('beats-display').textContent = beatsPerBar;
-            if (currentBeat >= beatsPerBar) currentBeat = 0;
-            updateBeatTabs(); if(!isFocusMode) renderNotation(); renderSimpleTracker(); saveState();
-        }
-
-        function updateBeatTabs() {
-            beatTabsContainer.innerHTML = '';
-            const activeData = tracks[activeEditTrack];
-            for (let i = 0; i < beatsPerBar; i++) {
-                const tab = document.createElement('button');
-                const themeClass = activeEditTrack === 'A' ? 'bg-blue-500 border-blue-600' : 'bg-emerald-600 border-emerald-700';
-                const bData = activeData[i];
-                let desc = bData.subDivs.length > 0 ? bData.subDivs.join('+') : '1';
-                
-                // GRID FIX: Ancho 100% en lugar de flex-shrink
-                tab.className = `beat-tab w-full py-1.5 md:py-2 rounded-lg border-2 font-bold text-[10px] md:text-xs tracking-widest ${i === selectedBeatIndex ? `active text-white ${themeClass}` : 'bg-slate-100 border-slate-300 text-slate-600'}`;
-                tab.innerHTML = `T${i + 1} <span class="block text-[8px] md:text-[9px] font-normal opacity-75 mt-0.5">[${desc}]</span>`;
-                tab.id = `beat-tab-${i}`;
-                tab.onclick = () => { 
-                    if(isAppLocked) return;
-                    selectedBeatIndex = i; updateBeatTabs(); if(!isFocusMode) renderNotation(); 
-                };
-                beatTabsContainer.appendChild(tab);
-            }
-            refreshEditorUI();
-        }
-
-        function setBaseForSelectedBeat(newBase) {
-            if(isAppLocked) return;
-            const beatData = tracks[activeEditTrack][selectedBeatIndex];
-            beatData.base = newBase; beatData.subDivs = new Array(newBase).fill(1);
-            beatData.states = new Array(newBase).fill(1); beatData.states[0] = activeEditTrack === 'A' ? 2 : 1;
-            beatData.syllableVariants = {}; 
-            updateBeatTabs(); if(!isFocusMode) renderNotation(); saveState();
-        }
-
-        function setNestedSubdivision(fracIndex, newDivVal) {
-            if(isAppLocked) return;
-            const beatData = tracks[activeEditTrack][selectedBeatIndex];
-            beatData.subDivs[fracIndex] = newDivVal;
-            const newTotal = beatData.subDivs.reduce((a,b)=>a+b, 0);
-            const newStates = new Array(newTotal).fill(1); newStates[0] = activeEditTrack === 'A' ? 2 : 1; 
-            beatData.states = newStates; beatData.syllableVariants = {}; 
-            updateBeatTabs(); if(!isFocusMode) renderNotation(); saveState();
-        }
-
-        function cycleNoteState(beatIdx, globalNoteIdx) {
-            if(isAppLocked) return;
-            const beatData = tracks[activeEditTrack][beatIdx];
-            let st = beatData.states[globalNoteIdx];
-            if (st === 2) st = 1; else if (st === 1) st = 3; else if (st === 3) st = 0; else st = 2;
-            beatData.states[globalNoteIdx] = st;
-            refreshEditorUI(); if(!isFocusMode) renderNotation(); saveState();
-        }
-
-        function refreshEditorUI() {
-            const beatData = tracks[activeEditTrack][selectedBeatIndex];
-            document.querySelectorAll('.base-btn').forEach((btn, index) => {
-                if (index + 1 === beatData.base) { btn.classList.add('active'); btn.classList.replace('text-slate-500', 'text-white'); } 
-                else { btn.classList.remove('active'); btn.classList.replace('text-white', 'text-slate-500'); }
-            });
-
-            nestedControlsContainer.innerHTML = '';
-            for (let i = 0; i < beatData.base; i++) {
-                const group = document.createElement('div');
-                group.className = 'flex flex-col items-center bg-white p-1.5 md:p-2 rounded shadow-sm border border-slate-200 min-w-[50px] md:min-w-[65px]';
-                const label = document.createElement('span'); label.className = 'text-[9px] md:text-[10px] font-bold text-slate-400 uppercase mb-1'; label.textContent = `Fracción ${i+1}`; group.appendChild(label);
-                const divSelect = document.createElement('select'); divSelect.className = 'bg-slate-100 border border-slate-300 text-slate-700 text-[10px] md:text-xs rounded block w-full p-1 cursor-pointer font-bold outline-none';
-                [1,2,3,4,5,6,7,8,9,10,11,12].forEach(val => {
-                    const opt = document.createElement('option'); opt.value = val; opt.textContent = `${val} nota(s)`;
-                    if (beatData.subDivs[i] === val) opt.selected = true; divSelect.appendChild(opt);
-                });
-                divSelect.onchange = (e) => setNestedSubdivision(i, parseInt(e.target.value));
-                group.appendChild(divSelect); nestedControlsContainer.appendChild(group);
-            }
-
-            patternBuilderContainer.innerHTML = '';
-            for (let i = 0; i < beatData.states.length; i++) {
-                const state = beatData.states[i];
-                const block = document.createElement('button');
-                block.className = `step-btn flex-1 rounded-lg border-2 font-bold text-base md:text-xl flex items-center justify-center min-w-[20px] md:min-w-[30px] h-8 md:h-12 ${state===2?'step-accent':(state===1?'step-normal':(state===3?'step-tie':'step-rest'))}`;
-                block.innerHTML = state===2?'>':(state===1?'•':(state===3?'<span class="text-lg md:text-2xl font-light">-</span>':''));
-                block.onclick = () => cycleNoteState(selectedBeatIndex, i);
-                patternBuilderContainer.appendChild(block);
-            }
-        }
-
-        // --- 6. EVENT LISTENERS ---
-        let tapTimes = []; const TAP_TIMEOUT = 2000; const MAX_TAPS = 4;
-        function triggerTapTempo() {
-            const now = performance.now();
-            bpmContainer.classList.remove('tap-pulse'); void bpmContainer.offsetWidth; bpmContainer.classList.add('tap-pulse');
-            if (tapTimes.length > 0 && (now - tapTimes[tapTimes.length - 1]) > TAP_TIMEOUT) tapTimes = [];
-            tapTimes.push(now); if (tapTimes.length > MAX_TAPS) tapTimes.shift();
-            if (tapTimes.length >= 2) {
-                let totalDelta = 0; for (let i = 1; i < tapTimes.length; i++) totalDelta += (tapTimes[i] - tapTimes[i - 1]);
-                let calcBPM = Math.round(60000 / (totalDelta / (tapTimes.length - 1)));
-                if (calcBPM < 30) calcBPM = 30; if (calcBPM > 300) calcBPM = 300; updateBPM(calcBPM);
-            }
-        }
-
-        function updateBPM(val) { currentBPM = val; bpmInput.value = val; bpmSlider.value = val; tapTimes = []; saveState(); }
-        
-        tapBtn.addEventListener('click', triggerTapTempo);
-        bpmInput.addEventListener('change', (e) => { let v = parseInt(e.target.value); updateBPM(isNaN(v)||v<30?30:(v>300?300:v)); });
-        bpmInput.addEventListener('blur', (e) => { let v = parseInt(e.target.value); updateBPM(isNaN(v)||v<30?30:(v>300?300:v)); });
-        bpmInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') bpmInput.blur(); });
-        bpmSlider.addEventListener('input', (e) => updateBPM(parseInt(e.target.value)));
-        document.getElementById('btn-minus').addEventListener('click', () => { if(currentBPM>30) updateBPM(currentBPM - 1); });
-        document.getElementById('btn-plus').addEventListener('click', () => { if(currentBPM<300) updateBPM(currentBPM + 1); });
-        document.getElementById('beats-minus').addEventListener('click', () => changeBeatsPerBar(beatsPerBar - 1));
-        document.getElementById('beats-plus').addEventListener('click', () => changeBeatsPerBar(beatsPerBar + 1));
-        btnReset.addEventListener('click', () => { if(confirm("¿Seguro que quieres borrar la sesión?")) resetState(); });
-        playBtn.addEventListener('click', () => isPlaying ? stopMetronome() : startMetronome());
-
-        volAccentEl.addEventListener('input', (e) => { volAccent = e.target.value / 100; saveState(); });
-        volNormalEl.addEventListener('input', (e) => { volNormal = e.target.value / 100; saveState(); });
-        volTrackBEl.addEventListener('input', (e) => { volTrackB = e.target.value / 100; saveState(); });
-        toggleFlashEl.addEventListener('change', (e) => { isFlashOn = e.target.checked; saveState(); });
-        toggleTrainerEl.addEventListener('change', (e) => { isTrainerOn = e.target.checked; if(!isTrainerOn) { trainerAlert.classList.add('hidden'); isMutedByTrainer = false; } saveState(); });
-        toggleSolkattuEl.addEventListener('change', (e) => { isSolkattuOn = e.target.checked; if(!isFocusMode) renderNotation(); saveState(); });
-
-        document.getElementById('track-a-btn').addEventListener('click', () => {
-            if(isAppLocked || activeEditTrack === 'A') return;
-            activeEditTrack = 'A';
-            updateTrackUI(); updateBeatTabs(); if(!isFocusMode) renderNotation();
-        });
-
-        document.getElementById('track-b-btn').addEventListener('click', () => {
-            if(isAppLocked) return;
-            if (activeEditTrack === 'B') {
-                isTrackBEnabled = !isTrackBEnabled;
-            } else {
-                activeEditTrack = 'B';
-                if (!isTrackBEnabled) isTrackBEnabled = true;
-            }
-            updateTrackUI(); updateBeatTabs(); if(!isFocusMode) renderNotation(); saveState();
-        });
-
-        document.getElementById('notation-svg').addEventListener('click', (e) => {
-            if(isAppLocked) return;
-            const hitbox = e.target.closest('.beat-hitbox');
-            const interactiveNote = e.target.closest('.interactive-note');
-            const interactiveText = e.target.closest('.interactive-text');
-            
-            let targetB = -1;
-            if (interactiveNote) targetB = parseInt(interactiveNote.getAttribute('data-b'));
-            else if (interactiveText) targetB = parseInt(interactiveText.getAttribute('data-b'));
-            else if (hitbox) targetB = parseInt(hitbox.getAttribute('data-b'));
-
-            if (targetB !== -1 && targetB !== selectedBeatIndex) {
-                selectedBeatIndex = targetB;
-                updateBeatTabs();
-                if(!isFocusMode) renderNotation();
-            }
-
-            if (interactiveNote) cycleNoteState(targetB, parseInt(interactiveNote.getAttribute('data-i'))); 
-            else if (interactiveText) cycleSolkattuVariant(targetB, parseInt(interactiveText.getAttribute('data-start'))); 
-        });
-
-        // Focus, Help & Lock
-        function toggleLock() {
-            isAppLocked = !isAppLocked;
-            document.body.classList.toggle('app-locked', isAppLocked);
-            if (isAppLocked) {
-                btnLock.classList.replace('text-slate-300', 'text-amber-400');
-                btnLock.classList.replace('border-slate-600', 'border-amber-400');
-                iconUnlocked.classList.add('hidden');
-                iconLocked.classList.remove('hidden');
-                textLock.textContent = "Cerrado";
-            } else {
-                btnLock.classList.replace('text-amber-400', 'text-slate-300');
-                btnLock.classList.replace('border-amber-400', 'border-slate-600');
-                iconLocked.classList.add('hidden');
-                iconUnlocked.classList.remove('hidden');
-                textLock.textContent = "Abierto";
-            }
-            saveState();
-        }
-        function updateLockUI() { if(isAppLocked) { isAppLocked = false; toggleLock(); } } 
-        btnLock.addEventListener('click', toggleLock);
-
-        function smoothScrollContainer(container, targetEl) {
-            if (!container || !targetEl) return;
-            const containerRect = container.getBoundingClientRect();
-            const targetRect = targetEl.getBoundingClientRect();
-            const scrollTarget = container.scrollLeft + (targetRect.left - containerRect.left) - (container.clientWidth / 2) + (targetRect.width / 2);
-            container.scrollTo({ left: scrollTarget, behavior: 'smooth' });
-        }
-
-        function toggleFocusMode() {
-            isFocusMode = !isFocusMode;
-            if (isFocusMode) {
-                svgWrapper.classList.add('hidden'); simpleTracker.classList.remove('hidden');
-                toggleViewBtn.textContent = "Mostrar Pauta Detallada"; toggleViewBtn.classList.replace('text-blue-400', 'text-amber-400');
-                renderSimpleTracker();
-            } else {
-                svgWrapper.classList.remove('hidden'); simpleTracker.classList.add('hidden');
-                toggleViewBtn.textContent = "Modo Foco (Ocultar Pauta)"; toggleViewBtn.classList.replace('text-amber-400', 'text-blue-400');
-                renderNotation();
-            }
-        }
-        toggleViewBtn.addEventListener('click', toggleFocusMode);
-
-        function openHelp() {
-            helpModalBackdrop.classList.remove('hidden');
-            setTimeout(() => { helpModalBackdrop.classList.remove('opacity-0'); helpModalContent.classList.remove('scale-95'); }, 10);
-        }
-        function closeHelp() {
-            helpModalBackdrop.classList.add('opacity-0'); helpModalContent.classList.add('scale-95');
-            setTimeout(() => { helpModalBackdrop.classList.add('hidden'); }, 300);
-        }
-        btnHelp.addEventListener('click', openHelp); closeHelpBtn.addEventListener('click', closeHelp);
-        helpModalBackdrop.addEventListener('click', (e) => { if(e.target === helpModalBackdrop) closeHelp(); });
-
-        document.addEventListener('keydown', (e) => {
-            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-            if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-            switch(e.code) {
-                case 'Space': isPlaying ? stopMetronome() : startMetronome(); break;
-                case 'KeyT': triggerTapTempo(); break;
-                case 'KeyL': toggleLock(); break;
-                case 'KeyM': toggleFocusMode(); break;
-                case 'KeyA': if(isAppLocked) return; if(activeEditTrack !== 'A') { activeEditTrack = 'A'; updateTrackUI(); updateBeatTabs(); if(!isFocusMode) renderNotation(); } break;
-                case 'KeyB': if(isAppLocked) return; if(activeEditTrack === 'B') { isTrackBEnabled = !isTrackBEnabled; } else { activeEditTrack = 'B'; if (!isTrackBEnabled) isTrackBEnabled = true; } updateTrackUI(); updateBeatTabs(); if(!isFocusMode) renderNotation(); saveState(); break;
-                case 'KeyF': if(isAppLocked) return; toggleFlashEl.checked = !toggleFlashEl.checked; isFlashOn = toggleFlashEl.checked; saveState(); break;
-                case 'KeyE': if(isAppLocked) return; toggleTrainerEl.checked = !toggleTrainerEl.checked; isTrainerOn = toggleTrainerEl.checked; if(!isTrainerOn) { trainerAlert.classList.add('hidden'); isMutedByTrainer = false; } saveState(); break;
-                case 'KeyS': if(isAppLocked) return; toggleSolkattuEl.checked = !toggleSolkattuEl.checked; isSolkattuOn = toggleSolkattuEl.checked; if(!isFocusMode) renderNotation(); saveState(); break;
-                case 'KeyH': helpModalBackdrop.classList.contains('hidden') ? openHelp() : closeHelp(); break;
-                case 'ArrowUp': if(currentBPM < 300) updateBPM(currentBPM + 1); break;
-                case 'ArrowDown': if(currentBPM > 30) updateBPM(currentBPM - 1); break;
-                case 'ArrowRight': if(isAppLocked) return; selectedBeatIndex = (selectedBeatIndex + 1) % beatsPerBar; updateBeatTabs(); if(!isFocusMode) renderNotation(); break;
-                case 'ArrowLeft': if(isAppLocked) return; selectedBeatIndex = (selectedBeatIndex - 1 + beatsPerBar) % beatsPerBar; updateBeatTabs(); if(!isFocusMode) renderNotation(); break;
-            }
-        });
-
-        // --- 7. SVG RENDER ---
-        function renderNotation() {
-            if(isFocusMode) return;
-            svgLayer.innerHTML = ''; 
-            
-            const activeData = tracks[activeEditTrack];
-            let totalNotesInBar = 0;
-            activeData.forEach(b => totalNotesInBar += b.states.length);
-            
-            const minSpacePerNote = window.innerWidth < 768 ? 35 : 45; 
-            const computedWidth = Math.max(svgCanvasEl.parentElement.clientWidth, (totalNotesInBar * minSpacePerNote) + 40);
-            svgCanvasEl.style.width = computedWidth + 'px';
-            
-            const padX = 20; 
-            const usableWidth = computedWidth - (padX * 2);
-            const beatWidth = usableWidth / beatsPerBar;
-            
-            const noteY = 90;
-            const beamBaseY = 40;
-            const konnakolY = 150; 
-
-            let svgHTML = '';
-
-            for (let b = 0; b < beatsPerBar; b++) {
-                const offsetX = padX + (b * beatWidth);
-                svgHTML += `<rect id="playback-bg-${b}" x="${offsetX + 2}" y="10" width="${beatWidth - 4}" height="160" fill="transparent" rx="4" class="transition-colors duration-75 pointer-events-none" />`;
-            }
-
-            for (let b = 0; b < beatsPerBar; b++) {
-                const offsetX = padX + (b * beatWidth);
-                svgHTML += `<rect class="beat-hitbox cursor-pointer" x="${offsetX + 2}" y="10" width="${beatWidth - 4}" height="160" data-b="${b}" />`;
-                if(b > 0) svgHTML += `<line x1="${offsetX}" y1="20" x2="${offsetX}" y2="160" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 4" class="pointer-events-none"/>`;
-            }
-
-            let lastActiveX = -1; 
-            for (let b = 0; b < beatsPerBar; b++) {
-                const bData = activeData[b];
-                const offsetX = padX + (b * beatWidth);
-                const { syllables, phraseMeta } = getSolkattuPhrasing(bData);
-                let globalNoteIndex = 0; 
-                let beatNotes = []; 
-                
-                for (let f = 0; f < bData.base; f++) {
-                    const notesInFrac = bData.subDivs[f];
-                    if (notesInFrac === 0) continue;
-                    
-                    const fracWidth = beatWidth / bData.base;
-                    const fracOffsetX = offsetX + (f * fracWidth);
-                    const stepX = notesInFrac > 1 ? (fracWidth * 0.8) / (notesInFrac - 1) : 0;
-                    const startX = fracOffsetX + (fracWidth * 0.1);
-                    let effDiv = bData.base * notesInFrac;
-                    let reqBeams = effDiv < 2 ? 0 : (effDiv < 4 ? 1 : (effDiv < 8 ? 2 : (effDiv < 16 ? 3 : 4)));
-
-                    for (let i = 0; i < notesInFrac; i++) {
-                        beatNotes.push({ x: startX + (notesInFrac === 1 ? fracWidth*0.4 : i * stepX), state: bData.states[globalNoteIndex], beams: reqBeams, gIdx: globalNoteIndex });
-                        globalNoteIndex++;
-                    }
-                    if (notesInFrac >= 3) svgHTML += `<text x="${fracOffsetX + (fracWidth/2)}" y="25" font-size="12" font-style="italic" font-weight="bold" font-family="serif" text-anchor="middle" fill="#64748b" class="pointer-events-none md:font-size-14">${notesInFrac}</text>`;
-                }
-
-                let maxBeams = Math.max(...beatNotes.map(n => n.beams), 0);
-                for (let lvl = 1; lvl <= maxBeams; lvl++) {
-                    let runStart = -1;
-                    for (let i = 0; i <= beatNotes.length; i++) {
-                        let note = beatNotes[i];
-                        let isValid = note && note.state > 0 && note.beams >= lvl;
-                        if (isValid) { if (runStart === -1) runStart = i; } 
-                        else {
-                            if (runStart !== -1) {
-                                let runEnd = i - 1;
-                                if (runStart < runEnd) {
-                                    let x1 = beatNotes[runStart].x + 6; let x2 = beatNotes[runEnd].x + 6; let y = beamBaseY + ((lvl - 1) * 8);
-                                    svgHTML += `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#0f172a" stroke-width="3" class="pointer-events-none md:stroke-width-4"/>`;
-                                } else {
-                                    let nx = beatNotes[runStart].x + 6; let ny = beamBaseY + ((lvl - 1) * 8);
-                                    svgHTML += `<use href="#n-flag" x="${nx}" y="${ny}" class="text-slate-900 pointer-events-none" />`;
-                                }
-                                runStart = -1;
-                            }
-                        }
-                    }
-                }
-
-                for (let i = 0; i < beatNotes.length; i++) {
-                    const note = beatNotes[i];
-                    const elId = `svg-note-${b}-${note.gIdx}`;
-                    
-                    if (isSolkattuOn) {
-                        const meta = phraseMeta[note.gIdx];
-                        let txtClass = "transition-all duration-75 text-[10px] md:text-[12px]";
-                        if(meta && meta.optionsCount > 1 && note.state !== 0 && note.state !== 3) txtClass += " interactive-text";
-                        svgHTML += `<text id="svg-konnakol-${b}-${note.gIdx}" x="${note.x}" y="${konnakolY}" font-family="monospace" font-weight="bold" text-anchor="middle" fill="${(note.state === 0 || note.state === 3) ? "#cbd5e1" : "#64748b"}" class="${txtClass}" data-b="${b}" data-start="${meta ? meta.startIndex : 0}">${syllables[note.gIdx]}</text>`;
-                    }
-
-                    svgHTML += `<g class="interactive-note cursor-pointer" data-b="${b}" data-i="${note.gIdx}">`;
-                    svgHTML += `<rect x="${note.x-15}" y="${beamBaseY-10}" width="30" height="${noteY-beamBaseY+30}" fill="transparent" />`;
-
-                    if (note.state === 0) {
-                        const isShort = (beatWidth / bData.base) < 50;
-                        svgHTML += `<use id="${elId}" href="${isShort ? '#n-rest-8' : '#n-rest-4'}" x="${note.x}" y="${noteY-10}" class="text-slate-400 transition-colors duration-100 pointer-events-none" />`;
-                        lastActiveX = -1;
-                    } else {
-                        svgHTML += `<g id="${elId}" class="transition-all duration-75 pointer-events-none">`;
-                        svgHTML += `<use href="#n-head" x="${note.x}" y="${noteY}" fill="${note.state === 2 ? '#ef4444' : '#0f172a'}"/>`;
-                        let topY = note.beams > 0 ? beamBaseY : noteY - 35;
-                        svgHTML += `<line x1="${note.x+6}" y1="${noteY}" x2="${note.x+6}" y2="${topY}" stroke="#0f172a" stroke-width="2"/>`;
-                        if (note.state === 2) svgHTML += `<path d="M ${note.x-6} ${noteY+18} L ${note.x+6} ${noteY+14} L ${note.x-6} ${noteY+10}" fill="none" stroke="#ef4444" stroke-width="2"/>`;
-                        svgHTML += `</g>`;
-
-                        if (note.state === 3 && lastActiveX !== -1) {
-                            svgHTML += `<path d="M ${lastActiveX} ${noteY+12} Q ${(lastActiveX + note.x) / 2} ${noteY+30} ${note.x} ${noteY+12}" fill="none" stroke="#8b5cf6" stroke-width="2.5" class="pointer-events-none"/>`;
-                        }
-                        lastActiveX = note.x;
-                    }
-                    svgHTML += `</g>`; 
-                }
-            }
-            svgLayer.innerHTML = svgHTML;
-        }
-
-        // --- 8. AUDIO ENGINE ---
-        function initAudio() {
-            if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            if (audioContext.state === 'suspended') audioContext.resume();
-        }
-
-        function playTone(track, time, duration, isAccent, isMainBeat, isTied) {
-            if (isMutedByTrainer) return; 
-
-            const bufferSize = audioContext.sampleRate * 0.05; 
-            const buffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
-            const data = buffer.getChannelData(0);
-            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-            
-            const noise = audioContext.createBufferSource();
-            noise.buffer = buffer;
-            const noiseFilter = audioContext.createBiquadFilter();
-            noiseFilter.type = 'bandpass';
-            
-            const osc = audioContext.createOscillator();
-            const gainNode = audioContext.createGain();
-            const noiseGain = audioContext.createGain();
-            
-            // UNIFICACIÓN DE FRECUENCIAS: Un solo tono estático estricto por pista.
-            if (track === 'A') {
-                noiseFilter.frequency.value = 1500;
-                osc.frequency.setValueAtTime(800, time);
-                osc.frequency.exponentialRampToValueAtTime(300, time + 0.04);
-                osc.type = 'sine';
-            } else {
-                noiseFilter.frequency.value = 800;
-                osc.frequency.setValueAtTime(400, time);
-                osc.frequency.exponentialRampToValueAtTime(150, time + 0.04);
-                osc.type = 'triangle'; 
-            }
-            
-            // El volumen respeta el Mixer (para no romper la interfaz de mezcla),
-            // pero ignoramos por completo si es el inicio del compás (MainBeat)
-            let rawVol = track === 'B' ? volTrackB : (isAccent ? volAccent : volNormal);
-            let dynamicVol = Math.pow(rawVol, 2); 
-
-            noiseGain.gain.setValueAtTime(dynamicVol * 0.8, time);
-            noiseGain.gain.exponentialRampToValueAtTime(0.001, time + 0.02);
-
-            gainNode.gain.setValueAtTime(0, time);
-            gainNode.gain.linearRampToValueAtTime(dynamicVol, time + 0.002); 
-            
-            // ELIMINADA LA LÓGICA DE SUSTAIN (isTied). 
-            // Todas las notas, sin excepción, decaen de forma idéntica, rápida y percusiva.
-            gainNode.gain.exponentialRampToValueAtTime(0.001, time + 0.08);
-            osc.start(time); 
-            osc.stop(time + 0.1);
-
-            noise.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(audioContext.destination);
-            osc.connect(gainNode); gainNode.connect(audioContext.destination);
-            noise.start(time);
-        }
-
-        function getDurationOfNote(bData, globalIdx, secondsPerBeat) {
-            let acc = 0;
-            for (let f = 0; f < bData.base; f++) {
-                const count = bData.subDivs[f];
-                if (globalIdx >= acc && globalIdx < acc + count) return (secondsPerBeat / bData.base) / count;
-                acc += count;
-            }
-            return 0; 
-        }
-
-        function calculateComplexDuration(track, startBeat, startIdx) {
-            const data = tracks[track];
-            const secPB = 60.0 / currentBPM;
-            let totalDuration = getDurationOfNote(data[startBeat], startIdx, secPB);
-            let checkBeat = startBeat;
-            let checkIdx = startIdx + 1;
-            let hasTie = false;
-
-            while (true) {
-                if (checkIdx >= data[checkBeat].states.length) {
-                    checkIdx = 0; checkBeat++;
-                    if (checkBeat >= beatsPerBar) break; 
-                }
-                if (data[checkBeat].states[checkIdx] === 3) {
-                    hasTie = true;
-                    totalDuration += getDurationOfNote(data[checkBeat], checkIdx, secPB);
-                    checkIdx++;
-                } else break;
-            }
-            return { totalDuration, hasTie };
-        }
-
-        function scheduleBeat(beatIndex, startTime) {
-            const secPB = 60.0 / currentBPM;
-
-            ['A', 'B'].forEach(tr => {
-                if (tr === 'B' && !isTrackBEnabled) return;
-                
-                const bData = tracks[tr][beatIndex];
-                let timeOffset = 0;
-                let globalIdx = 0;
-
-                for (let f = 0; f < bData.base; f++) {
-                    const notesInFrac = bData.subDivs[f];
-                    const fracDuration = secPB / bData.base;
-                    const stepDuration = fracDuration / notesInFrac;
-
-                    for (let i = 0; i < notesInFrac; i++) {
-                        const state = bData.states[globalIdx];
-                        const noteTime = startTime + timeOffset + (i * stepDuration);
-                        
-                        if (state === 1 || state === 2) {
-                            const {totalDuration, hasTie} = calculateComplexDuration(tr, beatIndex, globalIdx);
-                            playTone(tr, noteTime, totalDuration, state === 2, (beatIndex === 0 && globalIdx === 0 && tr === 'A'), hasTie);
-                        }
-                        
-                        scheduleVisuals(tr, beatIndex, globalIdx, state, noteTime);
-                        globalIdx++;
-                    }
-                    timeOffset += fracDuration;
-                }
-            });
-        }
-
-        function scheduleVisuals(track, beatNumber, globalIdx, state, time) {
-            const timeToWait = (time - audioContext.currentTime) * 1000;
-            
-            setTimeout(() => {
-                if (track === 'A' && beatNumber === 0 && globalIdx === 0 && isFlashOn) {
-                    const flashOverlay = document.getElementById('flash-overlay');
-                    if (flashOverlay) {
-                        flashOverlay.classList.add('flash-active');
-                        setTimeout(() => flashOverlay.classList.remove('flash-active'), 100);
-                    }
-                }
-
-                if (globalIdx === 0 && track === 'A') {
-                    for(let i=0; i<beatsPerBar; i++){
-                        const fDot = document.getElementById(`focus-dot-${i}`);
-                        if(fDot) {
-                            if(i === beatNumber) {
-                                fDot.classList.remove('bg-slate-800', 'border-slate-700', 'text-slate-500', 'scale-100');
-                                fDot.classList.add('bg-red-500', 'border-red-600', 'text-white', 'scale-110', 'shadow-[0_0_15px_rgba(239,68,68,0.5)]');
-                            } else {
-                                fDot.classList.add('bg-slate-800', 'border-slate-700', 'text-slate-500', 'scale-100');
-                                fDot.classList.remove('bg-red-500', 'border-red-600', 'text-white', 'scale-110', 'shadow-[0_0_15px_rgba(239,68,68,0.5)]');
-                            }
-                        }
-                    }
-                    
-                    if (isFocusMode) {
-                        const targetDot = document.getElementById(`focus-dot-${beatNumber}`);
-                        smoothScrollContainer(simpleTracker, targetDot);
-                    } else {
-                        const bgRect = document.getElementById(`playback-bg-${beatNumber}`);
-                        if(bgRect) {
-                            const scrollTarget = parseFloat(bgRect.getAttribute('x')) - (svgWrapper.clientWidth / 2) + (parseFloat(bgRect.getAttribute('width')) / 2);
-                            svgWrapper.scrollTo({ left: scrollTarget, behavior: 'smooth' });
-                            
-                            for(let i=0; i<beatsPerBar; i++){
-                                const bg = document.getElementById(`playback-bg-${i}`);
-                                if(bg) {
-                                    if(i === beatNumber) bg.setAttribute('fill', 'rgba(59, 130, 246, 0.15)');
-                                    else bg.setAttribute('fill', 'transparent');
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (track === activeEditTrack && !isFocusMode) {
-                    const activeEl = document.getElementById(`svg-note-${beatNumber}-${globalIdx}`);
-                    if (activeEl) {
-                        if (state !== 0) {
-                            const ellipse = activeEl.querySelector('use[href="#n-head"]');
-                            const originalColor = state === 2 ? '#ef4444' : '#0f172a';
-                            const activeColor = state === 3 ? '#fcd34d' : '#f59e0b';
-                            
-                            if(ellipse) ellipse.setAttribute('fill', activeColor);
-                            const bbox = activeEl.getBBox(); const cx = bbox.x + bbox.width/2; const cy = bbox.y + bbox.height/2;
-                            activeEl.style.transformOrigin = `${cx}px ${cy}px`;
-                            activeEl.style.transform = "scale(1.3)";
-                            
-                            setTimeout(() => {
-                                if(ellipse) ellipse.setAttribute('fill', originalColor);
-                                activeEl.style.transform = "scale(1)";
-                            }, 100);
-                        }
-                    }
-                }
-            }, Math.max(0, timeToWait));
-        }
-
-        function scheduler() {
-            if (!audioContext) return;
-            while (nextBeatTime < audioContext.currentTime + 0.1) {
-                scheduleBeat(currentBeat, nextBeatTime);
-                nextBeatTime += (60.0 / currentBPM);
-                currentBeat++;
-                
-                if (currentBeat >= beatsPerBar) {
-                    currentBeat = 0; globalBarCount++;
-                    if (isTrainerOn) {
-                        if (globalBarCount % 4 === 3) { isMutedByTrainer = true; trainerAlert.classList.remove('hidden'); } 
-                        else { isMutedByTrainer = false; trainerAlert.classList.add('hidden'); }
-                    } else { isMutedByTrainer = false; }
-                }
-            }
-        }
-
-        function startMetronome() {
-            initAudio(); isPlaying = true; currentBeat = 0; globalBarCount = 0; 
-            isMutedByTrainer = false; trainerAlert.classList.add('hidden');
-            nextBeatTime = audioContext.currentTime + 0.05;
-            playText.textContent = "DETENER"; playBtn.classList.replace('bg-blue-600', 'bg-red-500'); playBtn.classList.replace('hover:bg-blue-700', 'hover:bg-red-600');
-            iconPlay.classList.add('hidden'); iconStop.classList.remove('hidden');
-            if(timerWorker) timerWorker.postMessage("start");
-        }
-
-        function stopMetronome() {
-            isPlaying = false; if(timerWorker) timerWorker.postMessage("stop");
-            playText.textContent = "INICIAR"; playBtn.classList.replace('bg-red-500', 'bg-blue-600'); playBtn.classList.replace('hover:bg-red-600', 'hover:bg-blue-700');
-            iconStop.classList.add('hidden'); iconPlay.classList.remove('hidden');
-            
-            isMutedByTrainer = false; trainerAlert.classList.add('hidden');
-            
-            for(let i=0; i<beatsPerBar; i++){
-                const fDot = document.getElementById(`focus-dot-${i}`);
-                if(fDot) {
-                    fDot.classList.add('bg-slate-800', 'border-slate-700', 'text-slate-500', 'scale-100');
-                    fDot.classList.remove('bg-red-500', 'border-red-600', 'text-white', 'scale-110', 'shadow-[0_0_15px_rgba(239,68,68,0.5)]');
-                }
-                
-                const bg = document.getElementById(`playback-bg-${i}`);
-                if(bg) bg.setAttribute('fill', 'transparent');
-            }
-        }
-
-        function renderSimpleTracker() {
-            simpleTracker.innerHTML = '';
-            const wrapper = document.createElement('div');
-            wrapper.className = 'flex items-center gap-3 md:gap-5 w-max mx-auto px-4 min-h-[150px]';
-            for(let i=0; i<beatsPerBar; i++){
-                const dot = document.createElement('div');
-                dot.className = `w-12 h-12 md:w-16 md:h-16 flex-shrink-0 rounded-full border-4 border-slate-700 bg-slate-800 transition-all duration-100 flex items-center justify-center font-black text-slate-500 text-lg md:text-2xl transform scale-100`;
-                dot.id = `focus-dot-${i}`;
-                dot.textContent = i+1;
-                wrapper.appendChild(dot);
-            }
-            simpleTracker.appendChild(wrapper);
-        }
-
-        function initUI() {
-            baseSelectorsContainer.innerHTML = '';
-            const labels = ["1 (Negra)", "2 (Corcheas)", "3 (Tresillos)", "4 (Semicor.)"]; 
-            for (let i = 1; i <= 4; i++) {
-                const btn = document.createElement('button');
-                btn.className = `base-btn px-3 py-1.5 md:px-4 md:py-2 rounded-lg font-bold text-[10px] md:text-xs uppercase tracking-wider border-2 border-slate-300 text-slate-500 hover:border-slate-800 hover:text-slate-800`;
-                btn.id = `base-btn-${i}`;
-                btn.textContent = labels[i-1];
-                btn.onclick = () => setBaseForSelectedBeat(i);
-                baseSelectorsContainer.appendChild(btn);
-            }
-
-            bpmInput.value = currentBPM;
-            bpmSlider.value = currentBPM;
-            document.getElementById('beats-display').textContent = beatsPerBar;
-            volAccentEl.value = volAccent * 100;
-            volNormalEl.value = volNormal * 100;
-            volTrackBEl.value = volTrackB * 100;
-            toggleFlashEl.checked = isFlashOn;
-            toggleTrainerEl.checked = isTrainerOn;
-            toggleSolkattuEl.checked = isSolkattuOn;
-
-            updateTrackUI(); 
-            updateBeatTabs(); 
-            renderSimpleTracker();
-            if(!isFocusMode) renderNotation(); 
-            if(isAppLocked) { isAppLocked = false; toggleLock(); }
-            
-            window.addEventListener('resize', () => { if(!isFocusMode) renderNotation(); });
-            initWorker();
-        }
-
-        function init() {
-            loadState();
-            document.getElementById('toggle-solkattu').checked = isSolkattuOn;
-            initUI();
-        }
-
-        init();
-    </script>
+    <!-- =======================================================================
+         MODAL 1: CURRÍCULO (43 EJERCICIOS) + PROGRESO + GENERADOR ALEATORIO
+         ======================================================================= -->
+    <div id="training-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="training-modal-title">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div>
+                    <h2 id="training-modal-title" class="modal-title">Currículo de Entrenamiento Rítmico (43 Ejercicios)</h2>
+                    <p style="font-size:12px; color:var(--text-muted);">Ejercicios progresivos por nivel, registro de progreso y generador aleatorio.</p>
+                </div>
+                <button type="button" id="btn-close-training" class="modal-close" aria-label="Cerrar">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+
+            <!-- RESUMEN DE PROGRESO -->
+            <div class="progress-summary">
+                <div class="progress-stats-row">
+                    <span id="progress-text">Progreso: 0 / 43 ejercicios dominados (0%)</span>
+                    <span id="progress-time-text">Estudio hoy: 0 min · Total: 0 min</span>
+                </div>
+                <div class="progress-bar-track">
+                    <div id="progress-bar-fill" class="progress-bar-fill"></div>
+                </div>
+            </div>
+
+            <!-- GENERADOR ALEATORIO -->
+            <div class="random-gen-box">
+                <div class="random-gen-title">🎲 Generador Aleatorio de Entrenamientos</div>
+                <div class="random-gen-grid">
+                    <label class="random-gen-field">
+                        <span>Tipo:</span>
+                        <select id="rand-category" class="select-input">
+                            <option value="any">Sorpresa (Cualquier nivel)</option>
+                            <option value="gati">Gati Bhedam (Cambios de subdivisión)</option>
+                            <option value="partitions">Particiones con Ligaduras</option>
+                            <option value="poly">Ciclo Polirrítmico (a:b)</option>
+                            <option value="polypulse">Polipulso Vertical (A vs B)</option>
+                            <option value="jathi">Jathi Bhedam (Frases asimétricas)</option>
+                            <option value="nadai">Nadai Bhedam / Ciclos Anidados</option>
+                        </select>
+                    </label>
+                    <label class="random-gen-field">
+                        <span>Tiempos:</span>
+                        <select id="rand-beats" class="select-input">
+                            <option value="auto">Automático</option>
+                            <option value="3">3 tiempos</option>
+                            <option value="4">4 tiempos</option>
+                            <option value="5">5 tiempos</option>
+                            <option value="6">6 tiempos</option>
+                            <option value="7">7 tiempos</option>
+                            <option value="8">8 tiempos</option>
+                            <option value="9">9 tiempos</option>
+                            <option value="12">12 tiempos</option>
+                            <option value="16">16 tiempos</option>
+                        </select>
+                    </label>
+                    <label class="random-gen-field">
+                        <span>Nivel:</span>
+                        <select id="rand-difficulty" class="select-input">
+                            <option value="basic">Básico</option>
+                            <option value="intermediate" selected>Intermedio</option>
+                            <option value="advanced">Avanzado</option>
+                        </select>
+                    </label>
+                    <button type="button" id="btn-generate-random" class="btn-emerald" style="margin-left:auto;">Generar Ejercicio</button>
+                </div>
+            </div>
+
+            <div id="curriculum-filters" class="filter-pills"></div>
+            <div id="curriculum-grid" class="curriculum-grid"></div>
+        </div>
+    </div>
+
+    <!-- =======================================================================
+         MODAL 2: RUTINAS DE ESTUDIO (SECUENCIADOR / PLAYLIST)
+         ======================================================================= -->
+    <div id="routines-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="routines-modal-title">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div>
+                    <h2 id="routines-modal-title" class="modal-title">Rutinas de Estudio (Secuenciador)</h2>
+                    <p style="font-size:12px; color:var(--text-muted);">Encadena múltiples ejercicios con cambio automático al completar cada bloque de compases.</p>
+                </div>
+                <button type="button" id="btn-close-routines" class="modal-close" aria-label="Cerrar">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+
+            <div class="help-section">
+                <h3 class="help-section-title">Rutinas Predeterminadas</h3>
+                <div id="builtin-routines-list" class="routine-list"></div>
+            </div>
+
+            <div class="help-section" style="margin-bottom:0;">
+                <h3 class="help-section-title">Constructor de Rutina Personalizada</h3>
+                <div class="preset-toolbar">
+                    <select id="custom-routine-select" class="select-input" style="flex:1; min-width:220px;"></select>
+                    <button type="button" id="btn-add-to-routine" class="btn-primary">+ Agregar</button>
+                    <label class="random-gen-field">
+                        <span>Compases/ej.:</span>
+                        <input type="number" id="routine-bars-input" class="mini-num" min="1" max="64" value="4" />
+                    </label>
+                    <button type="button" id="btn-start-custom-routine" class="btn-emerald">Iniciar Rutina</button>
+                </div>
+                <div id="custom-routine-list" class="routine-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =======================================================================
+         MODAL 3: PRESETS PERSONALIZADOS
+         ======================================================================= -->
+    <div id="presets-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="presets-modal-title">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 id="presets-modal-title" class="modal-title">Mis Presets de Estudio</h2>
+                <button type="button" id="btn-close-presets" class="modal-close" aria-label="Cerrar">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div class="preset-toolbar">
+                <input type="text" id="preset-name-input" class="text-input" placeholder="Nombre del ejercicio o groove..." />
+                <button type="button" id="btn-save-preset" class="btn-emerald">Guardar Actual</button>
+                <button type="button" id="btn-export-presets" class="mini-btn">Exportar JSON</button>
+                <button type="button" id="btn-import-presets" class="mini-btn">Importar JSON</button>
+                <input type="file" id="import-file-input" accept=".json,application/json" class="hidden" />
+            </div>
+            <div id="preset-list" class="preset-list"></div>
+        </div>
+    </div>
+
+    <!-- =======================================================================
+         MODAL 4: AYUDA COMPLETA — GLOSARIO DE CONCEPTOS, SIGNIFICADO Y USO
+         ======================================================================= -->
+    <div id="help-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div>
+                    <h2 id="help-modal-title" class="modal-title">Glosario Completo, Metodología &amp; Guía de Uso</h2>
+                    <p style="font-size:12px; color:var(--text-muted);">Significado y aplicación práctica de todos los conceptos rítmicos y controles de la aplicación.</p>
+                </div>
+                <button type="button" id="btn-close-help" class="modal-close" aria-label="Cerrar">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+
+            <div class="help-section">
+                <h3 class="help-section-title">1. Conceptos Rítmicos y Karnáticos (Significado y Uso)</h3>
+                <div class="glossary-grid">
+                    <div class="glossary-card">
+                        <div class="glossary-term">Tala, Sam, Anga y Kriya</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> El <em>Tala</em> es el ciclo métrico completo (ej. <em>Adi Tala</em> de 8 tiempos). El <em>Sam</em> es el Tiempo 1 donde todo resuelve. Los <em>Angas</em> son las secciones internas (<em>Laghu</em>, <em>Drutam</em>) y el <em>Kriya</em> es el gesto de mano que marca el ciclo.</div>
+                        <div class="glossary-use">Uso: Mantén el Pulso Tala audible y marca el Kriya con tu mano para no perder el Sam en frases largas.</div>
+                    </div>
+
+                    <div class="glossary-card">
+                        <div class="glossary-term">Compases Simples, Compuestos y de Amalgama</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Los <em>Simples</em> (<code>2/4, 3/4, 4/4, 2/2</code>) tienen subdivisión binaria; los <em>Compuestos</em> (<code>6/8, 9/8, 12/8, 15/8</code>) tienen subdivisión ternaria por pulso (3 corcheas por tiempo); los de <em>Amalgama / Aksak</em> (<code>5/4, 5/8, 7/8, 8/8 3+3+2, 9/8 2+2+2+3, 11/8</code>) combinan pulsos binarios y ternarios.</div>
+                        <div class="glossary-use">Uso: Selecciona cualquier compás en «Estructura de Compás / Tala» para configurar automáticamente tiempos, subdivisiones y acentos.</div>
+                    </div>
+
+                    <div class="glossary-card">
+                        <div class="glossary-term">Laya y Tempos Tradicionales en Italiano</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Combina la clasificación tradicional italiana (<em>Larghissimo, Grave, Largo, Adagio, Andante, Moderato, Allegro, Vivace, Presto, Prestissimo</em> hasta 400 BPM) con el rango <em>Laya</em> (<em>Vilamba, Madhya, Druta</em>).</div>
+                        <div class="glossary-use">Uso: Inicia siempre ejercicios de 5, 7, 9 o polirritmia en Largo / Vilamba Laya antes de acelerar.</div>
+                    </div>
+
+                    <div class="glossary-card">
+                        <div class="glossary-term">Gati / Nadai y Matra</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> <em>Gati</em> (o <em>Nadai</em>) es la subdivisión de un pulso en partes iguales: <em>Tisra</em> (3), <em>Chatusra</em> (4), <em>Khanda</em> (5), <em>Misra</em> (7) y <em>Sankeerna</em> (9). Cada subdivisión individual se llama <em>Matra</em>.</div>
+                        <div class="glossary-use">Uso: Ajusta la subdivisión de cada tiempo en el editor o entrena el Nivel 1.</div>
+                    </div>
+
+                    <div class="glossary-card">
+                        <div class="glossary-term">Solkattu / Konnakol y Regla Cross-Bar</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Lenguaje vocal rítmico (<em>Ta</em>, <em>Ta-Ka</em>, <em>Ta-Ki-Da</em>, <em>Ta-Ke-Di-Mi</em>, <em>Ta-Di-Ghi-Na-Ton</em>, etc.) que asigna sílabas precisas según el número de notas de cada frase.</div>
+                        <div class="glossary-use">Uso: En polirritmia (ej. 3:4), el Solkattu sigue al <em>Jathi</em> que cruza los tiempos. Haz clic en una sílaba para rotar variantes o activa la Voz Solkattu sintetizada.</div>
+                    </div>
+
+                    <div class="glossary-card">
+                        <div class="glossary-term">Jathi y Jathi Bhedam</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> <em>Jathi</em> es la agrupación de matras en frases acentuadas (1 a 9). <em>Jathi Bhedam</em> encadena frases de distinta longitud sobre una subdivisión fija hasta aterrizar en el Sam.</div>
+                        <div class="glossary-use">Uso: Coloca acentos rojos donde inicia cada frase; el motor agrupa el Solkattu automáticamente a través de los tiempos.</div>
+                    </div>
+
+                    <div class="glossary-card">
+                        <div class="glossary-term">Particiones y Ligaduras (⌒)</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Forma de dividir un Gati internamente sumando duraciones (ej. en 5: <code>3+2</code>, <code>2+3</code>, <code>2+1+2</code>). Las ligaduras moradas silencian el ataque pero preservan el valor de la matra.</div>
+                        <div class="glossary-use">Uso: Haz clic en una nota hasta ver la ligadura morada (⌒) para interiorizar la subdivisión silenciosa.</div>
+                    </div>
+
+                    <div class="glossary-card">
+                        <div class="glossary-term">Polimetría vs Polirritmia (a:b)</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> En la <em>Polimetría</em> ambas pistas comparten el mismo pulso (BPM) pero tienen compases distintos (ej. <code>2/4</code> vs <code>3/4</code>): el Tiempo 1 coincide cada MCM pulsos (3 compases de 2/4 = 2 compases de 3/4 = 6 pulsos). En la <em>Polirritmia</em> (<code>a:b</code>) ambas pistas duran exactamente lo mismo por compás con velocidades distintas.</div>
+                        <div class="glossary-use">Uso: Activa Pista B y elige «Polimetría» o «Polirritmia» en «Modo Pista B»; la app calcula y muestra automáticamente cada cuánto coincide el Tiempo 1.</div>
+                    </div>
+
+                    <div class="glossary-card">
+                        <div class="glossary-term">Gati Bhedam, Nadai Bhedam y Ciclos Anidados</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> <em>Gati Bhedam</em> cambia la subdivisión pulso a pulso. <em>Nadai Bhedam</em> (ciclos anidados) crea un tempo polirrítmico en Pista B y subdivide sus pulsos en otro Gati (ej. <code>4:3</code> en Tisra = <code>12:3</code>).</div>
+                        <div class="glossary-use">Uso: Practica el Nivel 6 para dominar modulaciones métricas reales.</div>
+                    </div>
+
+                    <div class="glossary-card">
+                        <div class="glossary-term">Anuloma-Pratiloma, Yatis y Mukthayi / Tihai</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> <em>Anuloma</em> duplica o triplica la velocidad manteniendo el pulso fijo; los <em>Yatis</em> son formas geométricas de expansión/contracción; el <em>Mukthayi</em> (o <em>Tihai</em>) es una frase repetida 3 veces que resuelve exactamente en el Sam.</div>
+                        <div class="glossary-use">Uso: Utiliza la "Base del Tiempo" (2, 3 o 4) con subdivisiones anidadas y estudia el Nivel 7.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="help-section">
+                <h3 class="help-section-title">2. Herramientas de la Aplicación</h3>
+                <div class="glossary-grid">
+                    <div class="glossary-card">
+                        <div class="glossary-term">Partitura en Sistemas de 4 Tiempos + Cursor</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> La partitura agrupa 4 tiempos por fila horizontal y apila las siguientes filas en vertical (lectura musical real), con cursor brillante, aviso de retorno a Sam y auto-scroll vertical.</div>
+                        <div class="glossary-use">Uso: Activa o desactiva el cursor desde el monitor en cualquier momento.</div>
+                    </div>
+                    <div class="glossary-card">
+                        <div class="glossary-term">Vista Dual Simultánea</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Muestra Pista A (arriba) y Pista B (abajo) apiladas con sus propios cursores, mostrando la geometría exacta de polirritmias <code>a:b</code> y polipulsos.</div>
+                        <div class="glossary-use">Uso: Activa Pista B y pulsa «Vista Dual» en la cabecera del monitor.</div>
+                    </div>
+                    <div class="glossary-card">
+                        <div class="glossary-term">Voz Solkattu Sintetizada (Web Audio)</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Sintetizador vocal por formantes 100% Web Audio (sin latencia, sin archivos externos, compatible con GitHub Pages y modo offline) que pronuncia cada sílaba del Solkattu.</div>
+                        <div class="glossary-use">Uso: Activa «Voz Solkattu sintetizada» para mezclarla con la percusión o elige «Solo Voz Solkattu» en el selector de sonido.</div>
+                    </div>
+                    <div class="glossary-card">
+                        <div class="glossary-term">Rutinas, Progreso, Silencios y Acelerador</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> <em>Rutinas</em> encadena ejercicios automáticamente; <em>Progreso</em> registra ejercicios dominados, BPM máximo y minutos de estudio; <em>Silencios</em> entrena tu reloj interno; <em>Acelerador</em> sube el tempo progresivamente.</div>
+                        <div class="glossary-use">Uso: Abre «Rutinas» para sesiones guiadas y «Entrenamiento» para marcar tus logros.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="help-section" style="margin-bottom:0;">
+                <h3 class="help-section-title">3. Atajos de Teclado</h3>
+                <table class="kbd-table">
+                    <tbody>
+                        <tr><td><kbd>Espacio</kbd></td><td>Iniciar / Detener el metrónomo</td></tr>
+                        <tr><td><kbd>T</kbd></td><td>Tap Tempo (promedia de 2 a 4 golpes)</td></tr>
+                        <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Subir / Bajar 1 BPM (+<kbd>Shift</kbd> = ±5 BPM)</td></tr>
+                        <tr><td><kbd>A</kbd> / <kbd>B</kbd></td><td>Cambiar entre Pista A y Pista B</td></tr>
+                        <tr><td><kbd>F</kbd></td><td>Alternar Modo Foco / Partitura</td></tr>
+                        <tr><td><kbd>L</kbd></td><td>Bloquear / Desbloquear edición</td></tr>
+                        <tr><td><kbd>Esc</kbd></td><td>Cerrar ventanas emergentes</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
 </body>
 </html>
