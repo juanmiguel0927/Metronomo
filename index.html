@@ -139,6 +139,7 @@
                         <div class="monitor-actions">
                             <button type="button" id="btn-zoom-out" class="monitor-btn" title="Reducir tamaño de partitura">🔍−</button>
                             <button type="button" id="btn-zoom-in" class="monitor-btn" title="Aumentar tamaño de partitura">🔍+</button>
+                            <button type="button" id="btn-toggle-pad" class="monitor-btn" title="Mostrar u ocultar el Pad de Precisión justo debajo de la partitura">🎯 Pad</button>
                             <button type="button" id="btn-dual-view" class="monitor-btn hidden" title="Mostrar Pista A y Pista B apiladas simultáneamente">Vista Dual</button>
                             <button type="button" id="btn-cursor-toggle" class="monitor-btn is-active" title="Activar o desactivar cursor y seguimiento automático">Cursor: ON</button>
                             <button type="button" id="btn-toggle-track-b" class="monitor-btn">Activar Pista B</button>
@@ -161,6 +162,22 @@
                         <div id="countin-alert" class="status-banner countin-alert hidden"></div>
                         <div id="trainer-alert" class="status-banner silence-alert hidden"></div>
                         <div id="speed-alert" class="status-banner speed-alert hidden"></div>
+                    </div>
+
+                    <!-- EVALUADOR DE PRECISIÓN INTEGRADO JUSTO BAJO LA PARTITURA (0 ms TÁCTIL) -->
+                    <div id="card-precision" class="precision-dock hidden">
+                        <div class="precision-dock-top">
+                            <div class="precision-meter-track" style="flex:1;">
+                                <div class="precision-center-mark"></div>
+                                <div id="precision-needle" class="precision-needle"></div>
+                            </div>
+                            <span id="precision-acc" class="text-emerald" style="font-weight:900; font-size:12px; min-width:56px; text-align:right;">--%</span>
+                            <button type="button" id="btn-precision-reset" class="mini-btn" style="padding:3px 7px;">Limpiar</button>
+                        </div>
+                        <div class="precision-dock-bottom">
+                            <button type="button" id="btn-precision-pad" class="precision-pad-btn">🎯 GOLPEAR PAD (Tecla P)</button>
+                            <span id="precision-ms" class="precision-status-txt">Toca al pulso mientras ves la partitura</span>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -463,25 +480,6 @@
                             <input type="checkbox" id="toggle-vibrate" />
                             <span class="switch-slider"></span>
                         </label>
-                    </div>
-                </div>
-
-                <!-- EVALUADOR DE PRECISIÓN EN TIEMPO REAL (TAP PAD + MICRÓFONO) -->
-                <div id="card-precision" class="card" data-mobile-group="tempo">
-                    <div class="card-title">
-                        <span>Evaluador de Precisión (ms)</span>
-                        <button type="button" id="btn-precision-reset" class="mini-btn" style="padding:2px 7px;">Limpiar</button>
-                    </div>
-                    <div class="precision-meter-track">
-                        <div class="precision-center-mark"></div>
-                        <div id="precision-needle" class="precision-needle"></div>
-                    </div>
-                    <div class="precision-readout">
-                        <span id="precision-ms">Pulsa el Pad al ritmo del pulso</span>
-                        <span id="precision-acc" class="text-emerald">--%</span>
-                    </div>
-                    <div style="display:flex; gap:8px;">
-                        <button type="button" id="btn-precision-pad" class="precision-pad-btn">Golpear Pad (Tecla P)</button>
                     </div>
                 </div>
             </aside>
