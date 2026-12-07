@@ -294,30 +294,31 @@ button {
     z-index: 10;
 }
 
-/* Header */
+/* Header — Nombre centrado arriba y barra de herramientas proporcionada abajo */
 .app-header {
     background: linear-gradient(180deg, #0f172a 0%, #111c33 100%);
     color: #ffffff;
-    padding: 14px 16px 18px;
+    padding: 16px 14px 14px;
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 12px;
     position: relative;
     border-bottom: 1px solid #1e293b;
+    text-align: center;
 }
 
-@media (min-width: 960px) {
+@media (min-width: 768px) {
     .app-header {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-        padding: 16px 22px;
+        padding: 18px 22px 16px;
+        gap: 14px;
     }
 }
 
 .header-brand {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 12px;
 }
 
@@ -335,43 +336,56 @@ button {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    text-align: left;
 }
 
 .header-actions {
     width: 100%;
-    display: flex;
-    justify-content: flex-start;
-    flex-wrap: wrap;
+    max-width: 860px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
     z-index: 20;
 }
 
 @media (min-width: 960px) {
     .header-actions {
-        width: auto;
-        justify-content: flex-end;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        max-width: 100%;
         gap: 8px;
     }
 }
 
 .util-btn {
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.05em;
     color: #cbd5e1;
     border: 1px solid #334155;
-    padding: 7px 11px;
+    padding: 7px 6px;
     border-radius: 8px;
     background-color: rgba(30, 41, 59, 0.85);
     display: inline-flex;
+    flex-direction: column;
     align-items: center;
-    gap: 5px;
+    justify-content: center;
+    gap: 4px;
     transition: all 0.15s ease;
+    min-width: 0;
+    text-align: center;
 }
 
-@media (min-width: 768px) {
-    .util-btn { font-size: 11px; padding: 7px 12px; }
+@media (min-width: 640px) {
+    .util-btn {
+        flex-direction: row;
+        font-size: 10.5px;
+        padding: 7px 11px;
+        gap: 5px;
+        letter-spacing: 0.07em;
+    }
 }
 
 .util-btn:hover { color: #ffffff; border-color: #94a3b8; background-color: #1e293b; }
@@ -1004,45 +1018,49 @@ input[type=range]::-webkit-slider-thumb {
 .select-input:focus, .text-input:focus, .mini-num:focus { border-color: var(--accent-blue); }
 .mini-num { width: 56px; text-align: center; padding: 4px 6px; }
 
-/* Ajustes específicos para móvil estrecho (< 768px) */
+/* Ajustes específicos para móvil (< 768px) — 100% proporcionado y sin scroll horizontal */
 @media (max-width: 767px) {
-    body { padding: 4px; }
-    .app-shell { border-radius: 10px; }
-    .app-header { padding: 10px 12px; gap: 8px; }
-    .header-logo { width: 34px; height: 34px; }
-    .app-title { font-size: 1.15rem; }
-    .app-subtitle { font-size: 9px; }
+    body { padding: 4px; overflow-x: hidden; }
+    .app-shell { border-radius: 12px; overflow-x: hidden; }
+    .app-header { padding: 12px 10px; gap: 10px; }
+    .header-logo { width: 38px; height: 38px; }
+    .app-title { font-size: 1.2rem; }
+    .app-subtitle { font-size: 9.5px; }
     .header-actions {
-        display: flex;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        gap: 6px;
-        padding-bottom: 2px;
-        scrollbar-width: none;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 5px;
+        width: 100%;
+        overflow: visible;
     }
-    .header-actions::-webkit-scrollbar { display: none; }
     .util-btn {
-        flex-shrink: 0;
-        padding: 6px 9px;
-        font-size: 9.5px;
-        letter-spacing: 0.04em;
+        padding: 7px 3px;
+        font-size: 8.5px;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
+    .util-btn svg { width: 15px; height: 15px; }
     .app-grid { padding: 8px; gap: 8px; }
     .track-tab { font-size: 10.5px; letter-spacing: 0.05em; padding: 8px 6px; }
-    .monitor-box { padding: 8px; gap: 6px; }
+    .monitor-box { padding: 8px; gap: 8px; }
+    .monitor-header { flex-direction: column; align-items: stretch; gap: 6px; }
+    .monitor-label { justify-content: center; flex-wrap: wrap; text-align: center; }
     .monitor-actions {
-        flex-wrap: nowrap;
-        overflow-x: auto;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 5px;
         width: 100%;
-        padding-bottom: 2px;
-        scrollbar-width: none;
+        overflow: visible;
     }
-    .monitor-actions::-webkit-scrollbar { display: none; }
     .monitor-btn {
-        flex-shrink: 0;
-        padding: 5px 9px;
-        font-size: 10px;
+        padding: 6px 3px;
+        font-size: 9.5px;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .card { padding: 11px; gap: 10px; }
     #bpm-input { font-size: 2.75rem; width: 104px; }
