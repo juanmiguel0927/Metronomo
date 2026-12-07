@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
     <meta name="theme-color" content="#0f172a" />
     <title>METRÓNOMO PRO — Explora, construye y domina el ritmo.</title>
     <link rel="icon" type="image/jpeg" href="ICO.jpg" />
@@ -99,17 +99,22 @@
                 </div>
             </section>
 
-            <!-- BANNER DE EJERCICIO ACTIVO -->
+            <!-- BANNER DE EJERCICIO ACTIVO (COLAPSABLE EN CELULAR) -->
             <section id="exercise-banner" class="col-full exercise-banner hidden">
                 <div class="exercise-banner-top">
                     <div>
                         <div id="ex-banner-title" class="exercise-banner-title">Ejercicio Activo</div>
                         <div id="ex-banner-source" style="font-size:10px; color:#a7f3d0; font-style:italic;"></div>
                     </div>
-                    <button type="button" id="btn-close-banner" class="util-btn" style="padding:4px 8px;">Ocultar guía</button>
+                    <div class="beat-tools">
+                        <button type="button" id="btn-toggle-banner-body" class="util-btn" style="padding:4px 8px;">Ver guía</button>
+                        <button type="button" id="btn-close-banner" class="util-btn" style="padding:4px 8px;">✕</button>
+                    </div>
                 </div>
-                <div id="ex-banner-desc" class="exercise-banner-meta"></div>
-                <div id="ex-banner-method" class="exercise-banner-method"></div>
+                <div id="exercise-banner-body" class="exercise-banner-body">
+                    <div id="ex-banner-desc" class="exercise-banner-meta"></div>
+                    <div id="ex-banner-method" class="exercise-banner-method"></div>
+                </div>
             </section>
 
             <!-- MONITOR DE PARTITURA MULTI-SISTEMA (4 COMPASES POR FILA) / MODO FOCO -->
@@ -132,11 +137,13 @@
                             <span id="system-cue-pill" class="system-return-pill hidden">SISTEMA 1 / 2</span>
                         </div>
                         <div class="monitor-actions">
+                            <button type="button" id="btn-zoom-out" class="monitor-btn" title="Reducir tamaño de partitura">🔍−</button>
+                            <button type="button" id="btn-zoom-in" class="monitor-btn" title="Aumentar tamaño de partitura">🔍+</button>
                             <button type="button" id="btn-dual-view" class="monitor-btn hidden" title="Mostrar Pista A y Pista B apiladas simultáneamente">Vista Dual</button>
                             <button type="button" id="btn-cursor-toggle" class="monitor-btn is-active" title="Activar o desactivar cursor y seguimiento automático">Cursor: ON</button>
                             <button type="button" id="btn-toggle-track-b" class="monitor-btn">Activar Pista B</button>
                             <button type="button" id="btn-focus-mode" class="monitor-btn">Modo Foco</button>
-                            <button type="button" id="btn-print" class="monitor-btn" title="Imprimir o guardar partitura en PDF">PDF</button>
+                            <button type="button" id="btn-print" class="monitor-btn" title="Descargar partitura directamente en PDF">PDF</button>
                             <button type="button" id="btn-export-midi" class="monitor-btn" title="Descargar archivo MIDI (.mid) para DAW / MuseScore">MIDI</button>
                             <button type="button" id="btn-share-url" class="monitor-btn" title="Copiar enlace directo a este ejercicio">Compartir</button>
                         </div>

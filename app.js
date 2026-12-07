@@ -1132,6 +1132,7 @@
         speedEveryBars: 4,
         speedTargetBPM: 100,
         cursorEnabled: true,
+        scoreZoom: 100,
         activeLessonId: null
     };
 
@@ -1426,6 +1427,7 @@
         exBannerSource: $('ex-banner-source'),
         exBannerDesc: $('ex-banner-desc'),
         exBannerMethod: $('ex-banner-method'),
+        btnToggleBannerBody: $('btn-toggle-banner-body'),
         btnCloseBanner: $('btn-close-banner'),
         // Monitor
         tabTrackA: $('tab-track-a'),
@@ -1434,6 +1436,8 @@
         monitorTrackLabel: $('monitor-track-label'),
         ratioPill: $('ratio-pill'),
         systemCuePill: $('system-cue-pill'),
+        btnZoomOut: $('btn-zoom-out'),
+        btnZoomIn: $('btn-zoom-in'),
         btnDualView: $('btn-dual-view'),
         btnCursorToggle: $('btn-cursor-toggle'),
         btnToggleTrackB: $('btn-toggle-track-b'),
@@ -3031,6 +3035,24 @@
         html += `<line id="svg-playhead-B" class="svg-playhead" style="stroke:#10b981;" x1="0" y1="0" x2="0" y2="0" />`;
 
         dom.notationSvg.setAttribute('viewBox', `0 0 ${SVG_W} ${totalHeight}`);
+        // En celular, garantiza un ancho mínimo legible para partituras densas o Vista Dual + soporte de Zoom (+/-)
+        const isMobile = window.innerWidth < 640;
+        const maxNotesInBeat = Math.max(
+            ...state.tracks.A.map((b) => b.states.length),
+            ...(state.trackBEnabled ? state.tracks.B.map((b) => b.states.length) : [1])
+        );
+        const needsWideMobile = isMobile && ((showDual && state.trackBMode !== 'sync') || maxNotesInBeat >= 6);
+        const basePxWidth = needsWideMobile ? 560 : 0;
+        if (state.scoreZoom > 100) {
+            dom.notationSvg.style.width = `${state.scoreZoom}%`;
+            dom.notationSvg.style.minWidth = basePxWidth ? `${Math.round(basePxWidth * (state.scoreZoom / 100))}px` : `${state.scoreZoom}%`;
+        } else if (basePxWidth) {
+            dom.notationSvg.style.width = `${basePxWidth}px`;
+            dom.notationSvg.style.minWidth = `${basePxWidth}px`;
+        } else {
+            dom.notationSvg.style.width = '100%';
+            dom.notationSvg.style.minWidth = '100%';
+        }
         dom.notationSvg.innerHTML = html;
     }
 
@@ -3045,23 +3067,30 @@
             playhead.classList.add('visible');
         }
 
-        // Aviso visual de sistema y retorno a Sam + auto-scroll vertical
+        // Aviso visual de sistema y retorno a Sam + auto-scroll 2D (horizontal cuando hay zoom + vertical)
         if (trackKey === 'A' || !(state.trackBEnabled && state.dualView)) {
+            const wrapper = dom.svgWrapper;
+            if (wrapper) {
+                const svgRect = dom.notationSvg.getBoundingClientRect();
+                const vb = dom.notationSvg.viewBox.baseVal;
+                const scaleX = svgRect.width / (vb.width || 1);
+                const scaleY = svgRect.height / (vb.height || 1);
+                const scrollOpts = {};
+                if (wrapper.scrollWidth > wrapper.clientWidth + 8) {
+                    scrollOpts.left = Math.max(0, coord.x * scaleX - wrapper.clientWidth * 0.42);
+                }
+                if (wrapper.scrollHeight > wrapper.clientHeight + 8) {
+                    scrollOpts.top = Math.max(0, coord.yTop * scaleY - 16);
+                }
+                if (scrollOpts.left !== undefined || scrollOpts.top !== undefined) {
+                    wrapper.scrollTo({ ...scrollOpts, behavior: 'smooth' });
+                }
+            }
             if (coord.totalRows > 1) {
                 dom.systemCuePill.classList.remove('hidden');
-                if (isLastBeatOfBar) {
-                    dom.systemCuePill.textContent = '↻ RETORNO A SAM (T1)';
-                } else {
-                    dom.systemCuePill.textContent = `SISTEMA ${coord.row + 1} / ${coord.totalRows}`;
-                }
-                const wrapper = dom.svgWrapper;
-                if (wrapper && wrapper.scrollHeight > wrapper.clientHeight + 8) {
-                    const svgRect = dom.notationSvg.getBoundingClientRect();
-                    const viewBoxH = dom.notationSvg.viewBox.baseVal.height || 1;
-                    const scaleY = svgRect.height / viewBoxH;
-                    const targetTop = Math.max(0, coord.yTop * scaleY - 16);
-                    wrapper.scrollTo({ top: targetTop, behavior: 'smooth' });
-                }
+                dom.systemCuePill.textContent = isLastBeatOfBar
+                    ? '↻ RETORNO A SAM (T1)'
+                    : `SISTEMA ${coord.row + 1} / ${coord.totalRows}`;
             } else {
                 dom.systemCuePill.classList.add('hidden');
             }
@@ -3266,6 +3295,14 @@
         dom.exBannerDesc.textContent = lesson.desc;
         dom.exBannerMethod.textContent = `Metodología: ${lesson.method}`;
         dom.exerciseBanner.classList.remove('hidden');
+        // En celular inicia colapsado a 1 línea para dejar la partitura y herramientas visibles arriba
+        if (window.innerWidth < 768) {
+            dom.exerciseBanner.classList.add('is-collapsed');
+            if (dom.btnToggleBannerBody) dom.btnToggleBannerBody.textContent = 'Ver guía';
+        } else {
+            dom.exerciseBanner.classList.remove('is-collapsed');
+            if (dom.btnToggleBannerBody) dom.btnToggleBannerBody.textContent = 'Ocultar guía';
+        }
     }
 
     function renderTrackTabs() {
@@ -4571,6 +4608,24 @@
             renderExerciseBanner();
             saveState();
         });
+        if (dom.btnToggleBannerBody) {
+            dom.btnToggleBannerBody.addEventListener('click', () => {
+                const collapsed = dom.exerciseBanner.classList.toggle('is-collapsed');
+                dom.btnToggleBannerBody.textContent = collapsed ? 'Ver guía' : 'Ocultar guía';
+            });
+        }
+        if (dom.btnZoomIn) {
+            dom.btnZoomIn.addEventListener('click', () => {
+                state.scoreZoom = clamp((state.scoreZoom || 100) + 20, 100, 220);
+                renderNotationSVG();
+            });
+        }
+        if (dom.btnZoomOut) {
+            dom.btnZoomOut.addEventListener('click', () => {
+                state.scoreZoom = clamp((state.scoreZoom || 100) - 20, 100, 220);
+                renderNotationSVG();
+            });
+        }
 
         // Routine banner controls
         dom.btnRoutineNext.addEventListener('click', () => {

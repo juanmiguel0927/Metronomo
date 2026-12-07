@@ -629,17 +629,29 @@ button {
     width: 100%;
     background-color: var(--bg-svg);
     border-radius: 8px;
-    overflow-x: hidden;
+    overflow-x: auto;
     overflow-y: auto;
-    max-height: 410px;
+    -webkit-overflow-scrolling: touch;
+    max-height: 430px;
     border: 2px solid #334155;
     scroll-behavior: smooth;
 }
 
 #notation-svg {
-    width: 100%;
+    min-width: 100%;
     height: auto;
     display: block;
+}
+
+.exercise-banner-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+@media (max-width: 767px) {
+    .exercise-banner { padding: 8px 12px; margin-bottom: 4px; }
+    .exercise-banner.is-collapsed .exercise-banner-body { display: none; }
 }
 
 .system-return-pill {
@@ -992,27 +1004,51 @@ input[type=range]::-webkit-slider-thumb {
 .select-input:focus, .text-input:focus, .mini-num:focus { border-color: var(--accent-blue); }
 .mini-num { width: 56px; text-align: center; padding: 4px 6px; }
 
-/* Ajustes específicos para móvil estrecho (< 480px) */
-@media (max-width: 480px) {
-    .app-header { padding: 12px; gap: 10px; }
+/* Ajustes específicos para móvil estrecho (< 768px) */
+@media (max-width: 767px) {
+    body { padding: 4px; }
+    .app-shell { border-radius: 10px; }
+    .app-header { padding: 10px 12px; gap: 8px; }
+    .header-logo { width: 34px; height: 34px; }
+    .app-title { font-size: 1.15rem; }
+    .app-subtitle { font-size: 9px; }
     .header-actions {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
         gap: 6px;
+        padding-bottom: 2px;
+        scrollbar-width: none;
     }
+    .header-actions::-webkit-scrollbar { display: none; }
     .util-btn {
-        justify-content: center;
-        padding: 7px 6px;
+        flex-shrink: 0;
+        padding: 6px 9px;
         font-size: 9.5px;
         letter-spacing: 0.04em;
     }
-    .track-tab { font-size: 10.5px; letter-spacing: 0.05em; padding: 10px 6px; }
-    .monitor-box { padding: 10px; }
-    .card { padding: 12px; }
-    #bpm-input { font-size: 3rem; width: 112px; }
+    .app-grid { padding: 8px; gap: 8px; }
+    .track-tab { font-size: 10.5px; letter-spacing: 0.05em; padding: 8px 6px; }
+    .monitor-box { padding: 8px; gap: 6px; }
+    .monitor-actions {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        width: 100%;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+    }
+    .monitor-actions::-webkit-scrollbar { display: none; }
+    .monitor-btn {
+        flex-shrink: 0;
+        padding: 5px 9px;
+        font-size: 10px;
+    }
+    .card { padding: 11px; gap: 10px; }
+    #bpm-input { font-size: 2.75rem; width: 104px; }
     .toggle-row { font-size: 11px; }
     .beat-tabs-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .step-btn { height: 40px; font-size: 16px; }
+    .step-btn { height: 38px; font-size: 16px; }
 }
 
 /* Toggle Switch */
