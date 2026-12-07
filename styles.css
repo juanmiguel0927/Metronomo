@@ -1854,22 +1854,6 @@ body.dark-mode .master-toggle-btn.active { color: #6ee7b7; }
 }
 .precision-pad-btn:active { transform: scale(0.96); }
 
-.mic-btn {
-    padding: 10px 12px;
-    border-radius: 8px;
-    border: 1px solid var(--border-strong);
-    background-color: var(--bg-muted);
-    color: var(--text-secondary);
-    font-weight: 800;
-    font-size: 11px;
-    text-transform: uppercase;
-}
-.mic-btn.is-on {
-    background-color: var(--accent-red);
-    border-color: var(--accent-red-dark);
-    color: #ffffff;
-}
-
 /* Count-in Alert */
 .status-banner.countin-alert {
     background-color: rgba(59, 130, 246, 0.25);
