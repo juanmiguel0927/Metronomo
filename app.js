@@ -2050,10 +2050,9 @@
                 gIdx++;
             }
 
-            // Corchete solo para divisiones irregulares (tresillos, quintillos, seisillos, septillos, novillos)
-            // Nunca en potencias de 2 (simple 1, binaria 2, cuaternaria 4, octuple 8)
+            // Corchete solo para divisiones irregulares (3, 5, 6, 7, 9); nunca en potencias de 2 (1, 2, 4, 8)
             const isRegularPowerOf2 = subCount === 1 || subCount === 2 || subCount === 4 || subCount === 8;
-            if (!isRegularPowerOf2 || (beat.base === 3 && subCount === 1)) {
+            if (!isRegularPowerOf2) {
                 const first = noteCoords[groupStartG];
                 const last = noteCoords[gIdx - 1];
                 if (first && last && last.cx > first.cx) {
@@ -2062,6 +2061,17 @@
                     html += `<text x="${midX}" y="${yOffset + 41}" text-anchor="middle" font-size="9" font-weight="800" fill="${palette.mutedText}">${subCount}</text>`;
                 }
             }
+        }
+
+        // Corchete externo "3" cuando se selecciona la base Ternaria (beat.base === 3)
+        if (beat.base === 3 && noteCoords.length >= 2) {
+            const first = noteCoords[0];
+            const last = noteCoords[noteCoords.length - 1];
+            const hasInnerTuplet = beat.subDivs.some((s) => s !== 1 && s !== 2 && s !== 4 && s !== 8);
+            const brY = hasInnerTuplet ? yOffset + 32 : yOffset + 44;
+            const midX = (first.cx + last.cx) / 2;
+            html += `<path d="M ${first.cx} ${brY + 5} L ${first.cx} ${brY} L ${last.cx} ${brY} L ${last.cx} ${brY + 5}" fill="none" stroke="${palette.mutedText}" stroke-width="1.2" />`;
+            html += `<text x="${midX}" y="${brY - 3}" text-anchor="middle" font-size="9" font-weight="800" fill="${palette.mutedText}">3</text>`;
         }
 
         // Barra de unión (beam)
