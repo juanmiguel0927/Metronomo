@@ -3060,25 +3060,69 @@
             playhead.classList.add('visible');
         }
 
-        // Vista fija por sistema completo: NO se mueve nota a nota; solo cambia de fila cuando cambia de sistema
+        // Seguimiento inteligente (celular y escritorio):
+        // - Sin zoom (100%): fijo por sistema completo, cambia verticalmente al pasar de fila.
+        // - Con zoom (>100%): desplaza horizontal y verticalmente manteniendo las figuras actuales y siguientes siempre visibles sin vibrar nota a nota.
         if (trackKey === 'A' || !(state.trackBEnabled && state.dualView)) {
+            const wrapper = dom.svgWrapper;
+            if (wrapper) {
+                const svgW = dom.notationSvg.clientWidth || dom.notationSvg.getBoundingClientRect().width;
+                const svgH = dom.notationSvg.clientHeight || dom.notationSvg.getBoundingClientRect().height;
+                const vb = dom.notationSvg.viewBox.baseVal;
+                const scaleX = svgW / (vb.width || 1);
+                const scaleY = svgH / (vb.height || 1);
+
+                const cursorPxX = coord.x * scaleX;
+                const cursorTopPx = coord.yTop * scaleY;
+                const cursorBotPx = coord.yBot * scaleY;
+
+                let nextLeft = null;
+                let nextTop = null;
+
+                // Desplazamiento horizontal inteligente cuando hay zoom o desborde horizontal
+                if (wrapper.scrollWidth > wrapper.clientWidth + 6) {
+                    const visLeft = wrapper.scrollLeft;
+                    const visRight = visLeft + wrapper.clientWidth;
+                    const marginRight = Math.min(90, wrapper.clientWidth * 0.22);
+                    const marginLeft = 28;
+                    if (cursorPxX < visLeft + marginLeft || cursorPxX > visRight - marginRight) {
+                        nextLeft = clamp(
+                            cursorPxX - wrapper.clientWidth * 0.22,
+                            0,
+                            wrapper.scrollWidth - wrapper.clientWidth
+                        );
+                    }
+                }
+
+                // Desplazamiento vertical inteligente al cambiar de sistema o si la fila queda fuera de vista
+                if (wrapper.scrollHeight > wrapper.clientHeight + 6) {
+                    const outOfViewY =
+                        cursorTopPx < wrapper.scrollTop + 4 ||
+                        cursorBotPx > wrapper.scrollTop + wrapper.clientHeight - 4;
+                    if (coord.row !== lastScrolledRow || outOfViewY) {
+                        lastScrolledRow = coord.row;
+                        nextTop = clamp(
+                            cursorTopPx - 10,
+                            0,
+                            wrapper.scrollHeight - wrapper.clientHeight
+                        );
+                    }
+                }
+
+                if (nextLeft !== null || nextTop !== null) {
+                    wrapper.scrollTo({
+                        left: nextLeft !== null ? nextLeft : wrapper.scrollLeft,
+                        top: nextTop !== null ? nextTop : wrapper.scrollTop,
+                        behavior: 'smooth'
+                    });
+                }
+            }
+
             if (coord.totalRows > 1) {
                 dom.systemCuePill.classList.remove('hidden');
                 dom.systemCuePill.textContent = isLastBeatOfBar
                     ? '↻ RETORNO A SAM (T1)'
                     : `SISTEMA ${coord.row + 1} / ${coord.totalRows}`;
-
-                if (coord.row !== lastScrolledRow) {
-                    lastScrolledRow = coord.row;
-                    const wrapper = dom.svgWrapper;
-                    if (wrapper && wrapper.scrollHeight > wrapper.clientHeight + 8) {
-                        const svgRect = dom.notationSvg.getBoundingClientRect();
-                        const vb = dom.notationSvg.viewBox.baseVal;
-                        const scaleY = svgRect.height / (vb.height || 1);
-                        const targetTop = Math.max(0, coord.yTop * scaleY - 12);
-                        wrapper.scrollTo({ top: targetTop, behavior: 'smooth' });
-                    }
-                }
             } else {
                 dom.systemCuePill.classList.add('hidden');
             }
@@ -4559,13 +4603,18 @@
         }
         if (dom.btnZoomIn) {
             dom.btnZoomIn.addEventListener('click', () => {
-                state.scoreZoom = clamp((state.scoreZoom || 100) + 20, 100, 220);
+                state.scoreZoom = clamp((state.scoreZoom || 100) + 25, 100, 250);
+                lastScrolledRow = -1;
+                dom.btnZoomIn.textContent = state.scoreZoom > 100 ? `🔍+ ${state.scoreZoom}%` : '🔍+';
                 renderNotationSVG();
             });
         }
         if (dom.btnZoomOut) {
             dom.btnZoomOut.addEventListener('click', () => {
-                state.scoreZoom = clamp((state.scoreZoom || 100) - 20, 100, 220);
+                state.scoreZoom = clamp((state.scoreZoom || 100) - 25, 100, 250);
+                lastScrolledRow = -1;
+                dom.btnZoomIn.textContent = state.scoreZoom > 100 ? `🔍+ ${state.scoreZoom}%` : '🔍+';
+                if (state.scoreZoom === 100 && dom.svgWrapper) dom.svgWrapper.scrollTo({ left: 0, behavior: 'smooth' });
                 renderNotationSVG();
             });
         }
