@@ -71,6 +71,10 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
                     <span>Reset</span>
                 </button>
+                <button type="button" id="btn-tutorial" class="util-btn" title="Tutorial interactivo paso a paso">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    <span>Tutorial</span>
+                </button>
                 <button type="button" id="btn-help" class="util-btn" title="Glosario completo, guía y atajos">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                     <span>Ayuda</span>
@@ -80,6 +84,12 @@
 
         <!-- MAIN WORKSPACE -->
         <main class="app-grid">
+            <!-- CABECERA EXCLUSIVA PARA IMPRESIÓN / PDF -->
+            <div id="print-header" class="col-full print-only-header">
+                <h2>METRÓNOMO PRO — Hoja de Estudio Rítmico</h2>
+                <p id="print-meta">60 BPM · Juan Miguel Ríos Redondo</p>
+            </div>
+
             <!-- BANNER DE RUTINA ACTIVA (PLAYLIST) -->
             <section id="routine-banner" class="col-full routine-banner hidden">
                 <div id="routine-banner-text" style="font-size:12px;"></div>
@@ -103,7 +113,7 @@
             </section>
 
             <!-- MONITOR DE PARTITURA MULTI-SISTEMA (4 COMPASES POR FILA) / MODO FOCO -->
-            <section class="col-full">
+            <section id="monitor-section" class="col-full">
                 <div class="track-tabs">
                     <button type="button" id="tab-track-a" class="track-tab active-a">
                         <span>Pista A · Principal</span>
@@ -126,6 +136,9 @@
                             <button type="button" id="btn-cursor-toggle" class="monitor-btn is-active" title="Activar o desactivar cursor y seguimiento automático">Cursor: ON</button>
                             <button type="button" id="btn-toggle-track-b" class="monitor-btn">Activar Pista B</button>
                             <button type="button" id="btn-focus-mode" class="monitor-btn">Modo Foco</button>
+                            <button type="button" id="btn-print" class="monitor-btn" title="Imprimir o guardar partitura en PDF">PDF</button>
+                            <button type="button" id="btn-export-midi" class="monitor-btn" title="Descargar archivo MIDI (.mid) para DAW / MuseScore">MIDI</button>
+                            <button type="button" id="btn-share-url" class="monitor-btn" title="Copiar enlace directo a este ejercicio">Compartir</button>
                         </div>
                     </div>
 
@@ -138,11 +151,20 @@
                     </div>
 
                     <div class="trainer-alerts">
+                        <div id="countin-alert" class="status-banner countin-alert hidden"></div>
                         <div id="trainer-alert" class="status-banner silence-alert hidden"></div>
                         <div id="speed-alert" class="status-banner speed-alert hidden"></div>
                     </div>
                 </div>
             </section>
+
+            <!-- BARRA DE PESTAÑAS EXCLUSIVA PARA CELULAR (< 768px) -->
+            <nav id="mobile-nav-tabs" class="col-full mobile-nav-tabs" aria-label="Navegación móvil">
+                <button type="button" class="mobile-tab-btn active" data-mtab="tempo">Tempo y Compás</button>
+                <button type="button" class="mobile-tab-btn" data-mtab="audio">Audio y Voz</button>
+                <button type="button" class="mobile-tab-btn" data-mtab="trainers">Entrenar</button>
+                <button type="button" class="mobile-tab-btn" data-mtab="editor">Editor</button>
+            </nav>
 
             <!-- COLUMNA IZQUIERDA: TEMPO, COMPÁS, MEZCLADOR Y ENTRENADORES -->
             <aside class="col-left stack">
@@ -152,7 +174,7 @@
                 </button>
 
                 <!-- TEMPO, ITALIANO & LAYA -->
-                <div class="card">
+                <div id="card-tempo" class="card" data-mobile-group="tempo">
                     <div class="card-title">
                         <span>Tempo · Italiano &amp; Laya</span>
                         <span>20–400 BPM</span>
@@ -174,7 +196,7 @@
                 </div>
 
                 <!-- COMPÁS Y POLIRRITMIA INDEPENDIENTE -->
-                <div class="card">
+                <div id="card-meter" class="card" data-mobile-group="tempo">
                     <div class="card-title">
                         <span>Estructura de Compás / Tala</span>
                     </div>
@@ -183,12 +205,13 @@
                         <select id="select-meter" class="select-input" style="max-width:190px;">
                             <option value="custom">Personalizado</option>
                             <optgroup label="Compases Simples">
-                                <option value="2/4">2/4 · Binario Simple</option>
-                                <option value="3/4">3/4 · Ternario Simple</option>
-                                <option value="4/4" selected>4/4 · Cuaternario Simple</option>
-                                <option value="2/2">2/2 · Alla Breve</option>
-                                <option value="3/2">3/2 · Ternario de Blanca</option>
-                                <option value="4/2">4/2 · Cuaternario de Blanca</option>
+                                <option value="2/4">2/4 · Binario Simple (♩)</option>
+                                <option value="3/4">3/4 · Ternario Simple (♩)</option>
+                                <option value="4/4" selected>4/4 · Cuaternario Simple (♩)</option>
+                                <option value="3/8">3/8 · Ternario Simple (♪)</option>
+                                <option value="2/2">2/2 · Alla Breve (𝅗𝅥)</option>
+                                <option value="3/2">3/2 · Ternario de Blanca (𝅗𝅥)</option>
+                                <option value="4/2">4/2 · Cuaternario de Blanca (𝅗𝅥)</option>
                             </optgroup>
                             <optgroup label="Compases Compuestos (Subdiv. 3)">
                                 <option value="6/8">6/8 · Binario Compuesto (2×3)</option>
@@ -251,7 +274,7 @@
                 </div>
 
                 <!-- MEZCLADOR, TIMBRES Y VOZ SOLKATTU -->
-                <div class="card">
+                <div id="card-mixer" class="card" data-mobile-group="audio">
                     <div class="card-title">
                         <span>Mezclador, Timbre &amp; Voz</span>
                     </div>
@@ -271,13 +294,13 @@
                     <div class="inline-control" style="padding-top:4px;">
                         <span class="control-label">Sonido</span>
                         <select id="select-timbre" class="select-input">
+                            <option value="solkattu" selected>Solo Voz Solkattu (Síntesis)</option>
                             <option value="woodblock">Woodblock (Madera)</option>
                             <option value="clave">Clave</option>
                             <option value="rimshot">Rimshot (Aro)</option>
                             <option value="cowbell">Cencerro (Cowbell)</option>
                             <option value="hihat">Hi-Hat</option>
                             <option value="digital">Click Digital</option>
-                            <option value="solkattu">Solo Voz Solkattu (Síntesis)</option>
                         </select>
                     </div>
 
@@ -296,12 +319,86 @@
                             <span class="switch-slider"></span>
                         </label>
                     </div>
+
+                    <!-- Balance Estéreo (Paneo L/R) -->
+                    <div class="sub-config" style="flex-direction:column; align-items:stretch; gap:6px;">
+                        <div class="inline-control">
+                            <span style="font-weight:800; font-size:10px; text-transform:uppercase;">Paneo Estéreo (L / R)</span>
+                            <button type="button" id="btn-pan-split" class="mini-btn">Separar L/R</button>
+                        </div>
+                        <div class="mixer-row">
+                            <span class="mixer-label text-blue" style="width:52px;">Pan A</span>
+                            <input type="range" id="pan-a" class="mixer-slider" min="-1" max="1" step="0.05" value="0" />
+                        </div>
+                        <div class="mixer-row">
+                            <span class="mixer-label text-emerald" style="width:52px;">Pan B</span>
+                            <input type="range" id="pan-b" class="mixer-slider" min="-1" max="1" step="0.05" value="0" />
+                        </div>
+                    </div>
+
+                    <!-- Dron / Pedal de Referencia -->
+                    <div class="toggle-row">
+                        <span>Dron / Pedal de Referencia (Tónica)</span>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-drone" />
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+                    <div id="drone-config" class="sub-config hidden">
+                        <span>Nota:</span>
+                        <select id="select-drone-note" class="select-input" style="width:74px; flex:0 0 auto; min-width:0;">
+                            <option value="C">Do (C)</option>
+                            <option value="C#">Do#</option>
+                            <option value="D">Re (D)</option>
+                            <option value="D#">Mib</option>
+                            <option value="E">Mi (E)</option>
+                            <option value="F">Fa (F)</option>
+                            <option value="F#">Fa#</option>
+                            <option value="G">Sol (G)</option>
+                            <option value="G#">Lab</option>
+                            <option value="A">La (A)</option>
+                            <option value="A#">Sib</option>
+                            <option value="B">Si (B)</option>
+                        </select>
+                        <span>Vol:</span>
+                        <input type="range" id="drone-vol" class="mixer-slider" min="0.05" max="0.6" step="0.05" value="0.25" style="flex:1;" />
+                    </div>
                 </div>
 
                 <!-- ENTRENADORES -->
-                <div class="card">
+                <div id="card-trainers" class="card" data-mobile-group="trainers">
                     <div class="card-title">
                         <span>Entrenadores &amp; Ayudas</span>
+                    </div>
+
+                    <div class="inline-control">
+                        <span class="control-label">Cuenta Previa (Count-in)</span>
+                        <select id="select-count-in" class="select-input" style="max-width:140px;">
+                            <option value="0">Sin cuenta previa</option>
+                            <option value="1">1 compás</option>
+                            <option value="2">2 compases</option>
+                        </select>
+                    </div>
+
+                    <div class="mixer-row">
+                        <span class="control-label" style="width:92px;">Swing / Feel</span>
+                        <input type="range" id="swing-slider" class="mixer-slider" min="50" max="75" step="1" value="50" />
+                        <span id="swing-val" style="font-weight:800; width:36px; text-align:right;">50%</span>
+                    </div>
+
+                    <!-- Bucle de Sección (Loop A-B) -->
+                    <div class="toggle-row">
+                        <span>Bucle de Sección (Loop A–B)</span>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-loop-ab" />
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+                    <div id="loop-ab-config" class="sub-config hidden">
+                        <span>Desde T:</span>
+                        <input type="number" id="loop-start-input" class="mini-num" min="1" max="16" value="1" />
+                        <span>hasta T:</span>
+                        <input type="number" id="loop-end-input" class="mini-num" min="1" max="16" value="4" />
                     </div>
 
                     <div class="toggle-row">
@@ -361,10 +458,30 @@
                         </label>
                     </div>
                 </div>
+
+                <!-- EVALUADOR DE PRECISIÓN EN TIEMPO REAL (TAP PAD + MICRÓFONO) -->
+                <div id="card-precision" class="card" data-mobile-group="tempo">
+                    <div class="card-title">
+                        <span>Evaluador de Precisión (ms)</span>
+                        <button type="button" id="btn-precision-reset" class="mini-btn" style="padding:2px 7px;">Limpiar</button>
+                    </div>
+                    <div class="precision-meter-track">
+                        <div class="precision-center-mark"></div>
+                        <div id="precision-needle" class="precision-needle"></div>
+                    </div>
+                    <div class="precision-readout">
+                        <span id="precision-ms">Pulsa el Pad o activa el Micrófono</span>
+                        <span id="precision-acc" class="text-emerald">--%</span>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" id="btn-precision-pad" class="precision-pad-btn">Golpear Pad (Tecla P)</button>
+                        <button type="button" id="btn-precision-mic" class="mic-btn">🎤 Mic</button>
+                    </div>
+                </div>
             </aside>
 
             <!-- COLUMNA DERECHA: EDITOR DE TIEMPOS -->
-            <section class="col-right stack editor-panel">
+            <section id="editor-section" class="col-right stack editor-panel" data-mobile-group="editor">
                 <div class="card">
                     <div class="card-title">
                         <span id="editing-beat-title">Editando Tiempo 1 (Pista A)</span>
@@ -437,6 +554,26 @@
                 <div class="progress-bar-track">
                     <div id="progress-bar-fill" class="progress-bar-fill"></div>
                 </div>
+            </div>
+
+            <!-- PARTICIONES COMPLETAS (TODAS LAS AGRUPACIONES POSIBLES EN 3, 4, 5, 6, 7 Y 8) -->
+            <div class="partitions-box">
+                <div class="partitions-box-title">🎼 Entrenamiento Básico · Todas las Particiones Posibles (252 combinaciones)</div>
+                <div class="random-gen-grid">
+                    <label class="random-gen-field">
+                        <span>División:</span>
+                        <select id="part-div-select" class="select-input">
+                            <option value="3">En 3 · Todas las 4 particiones</option>
+                            <option value="4" selected>En 4 · Todas las 8 particiones</option>
+                            <option value="5">En 5 · Todas las 16 particiones</option>
+                            <option value="6">En 6 · Todas las 32 particiones (2 sets)</option>
+                            <option value="7">En 7 · Todas las 64 particiones (4 sets)</option>
+                            <option value="8">En 8 · Todas las 128 particiones (8 sets)</option>
+                        </select>
+                    </label>
+                    <button type="button" id="btn-part-random" class="btn-emerald" style="margin-left:auto;">🎲 8 Aleatorias</button>
+                </div>
+                <div id="part-sets-row" class="partitions-sets-row"></div>
             </div>
 
             <!-- GENERADOR ALEATORIO -->
@@ -664,6 +801,28 @@
                         <tr><td><kbd>Esc</kbd></td><td>Cerrar ventanas emergentes</td></tr>
                     </tbody>
                 </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- =======================================================================
+         TUTORIAL INTERACTIVO PASO A PASO (12 PASOS)
+         ======================================================================= -->
+    <div id="tour-overlay" class="tour-backdrop" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+        <div class="tour-card">
+            <div class="tour-top">
+                <span id="tour-step-badge" class="tour-step-badge">Paso 1 / 12</span>
+                <button type="button" id="btn-tour-close" class="mini-btn">Cerrar Tutorial</button>
+            </div>
+            <h3 id="tour-title" class="tour-title">Bienvenido a METRÓNOMO PRO</h3>
+            <p id="tour-desc" class="tour-desc"></p>
+            <div id="tour-tip" class="tour-tip"></div>
+            <div class="tour-footer">
+                <div id="tour-dots" class="tour-dots"></div>
+                <div class="beat-tools">
+                    <button type="button" id="btn-tour-prev" class="mini-btn">← Anterior</button>
+                    <button type="button" id="btn-tour-next" class="btn-primary">Siguiente →</button>
+                </div>
             </div>
         </div>
     </div>

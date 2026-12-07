@@ -12,7 +12,9 @@
     const LEGACY_STORAGE_KEY = 'jmrr_metronome_v18';
     const PRESETS_KEY = 'jmrr_metronome_presets_v1';
     const PROGRESS_KEY = 'jmrr_metronome_progress_v1';
-    const BEATS_PER_ROW = 4;
+    function getBeatsPerRow() {
+        return window.innerWidth < 640 ? 2 : 4;
+    }
 
     // =========================================================================
     // 1. DICCIONARIO SOLKATTU / KONNAKOL Y PARÁMETROS VOCALES (FORMANTES)
@@ -58,8 +60,10 @@
         Na:  { f1: 690, f2: 1240, f3: 2540, f2Start: 1650, consType: 'nasal',   consFreq: 1200, consGain: 0.12, nasal: true  },
         Ton: { f1: 430, f2: 860,  f3: 2420, f2Start: 1600, consType: 'plosive', consFreq: 3200, consGain: 0.32, nasal: true  },
         Jha: { f1: 720, f2: 1200, f3: 2560, f2Start: 2100, consType: 'fricative', consFreq: 3400, consGain: 0.36, nasal: false },
-        Nu:  { f1: 320, f2: 820,  f3: 2380, f2Start: 1550, consType: 'nasal',   consFreq: 1100, consGain: 0.12, nasal: true  },
-        Te:  { f1: 490, f2: 1880, f3: 2640, f2Start: 1750, consType: 'plosive', consFreq: 3900, consGain: 0.34, nasal: false }
+        Ja:  { f1: 720, f2: 1200, f3: 2560, f2Start: 2100, consType: 'fricative', consFreq: 3400, consGain: 0.34, nasal: false },
+        Dim: { f1: 300, f2: 2180, f3: 2860, f2Start: 1850, consType: 'voiced',    consFreq: 1700, consGain: 0.24, nasal: true  },
+        Nu:  { f1: 320, f2: 820,  f3: 2380, f2Start: 1550, consType: 'nasal',     consFreq: 1100, consGain: 0.12, nasal: true  },
+        Te:  { f1: 490, f2: 1880, f3: 2640, f2Start: 1750, consType: 'plosive',   consFreq: 3900, consGain: 0.34, nasal: false }
     };
 
     // =========================================================================
@@ -117,6 +121,123 @@
         return Array.from({ length: numBeats }, (_, i) =>
             createSimpleBeat(1, [set.has(i) ? 2 : 1])
         );
+    }
+
+    // Genera TODAS las particiones posibles (2^(n-1)) de una división n (3, 4, 5, 6, 7, 8)
+    // Ordenadas pedagógicamente de mayor cantidad de ataques a menor (igual que la tabla de estudio)
+    function getAllPartitions(n) {
+        const results = [];
+        const total = 1 << (n - 1);
+        for (let mask = total - 1; mask >= 0; mask--) {
+            const groups = [];
+            let cur = 1;
+            for (let bit = n - 2; bit >= 0; bit--) {
+                if ((mask >> bit) & 1) {
+                    groups.push(cur);
+                    cur = 1;
+                } else {
+                    cur++;
+                }
+            }
+            groups.push(cur);
+            results.push(groups);
+        }
+        // Ordenar por número de ataques descendente (más notas -> menos notas)
+        results.sort((a, b) => b.length - a.length);
+        return results;
+    }
+
+    // Sílabas exactas de particiones (según la tabla estándar: ta, ki, te, ke, di, mi, dim, ghi, na, ton, ja, nu)
+    const PARTITION_SHORT_WORDS = {
+        1: ['ta'],
+        2: ['ta', 'ke'],
+        3: ['ta', 'ki', 'te'],
+        4: ['ta', 'ke', 'di', 'mi'],
+        5: ['ta', 'di', 'ghi', 'na', 'ton'],
+        6: ['ta', 'ke', 'di', 'mi', 'ta', 'ke'],
+        7: ['ta', 'ke', 'ta', 'di', 'ghi', 'na', 'ton'],
+        8: ['ta', 'ke', 'di', 'mi', 'ta', 'ke', 'ja', 'nu'],
+        9: ['ta', 'ke', 'di', 'mi', 'ta', 'di', 'ghi', 'na', 'ton']
+    };
+
+    function getPartitionSolkattu(groups) {
+        if (!groups || groups.length === 0) return [];
+        if (groups.length === 1) return ['ta'];
+        if (groups.length === 2) {
+            const [a, b] = groups;
+            if (b === 1 || (a === 2 && b === 2)) return ['ta', 'ke'];
+            return ['ta', 'dim'];
+        }
+
+        const out = [];
+        let i = 0;
+        while (i < groups.length) {
+            if (groups[i] === 1) {
+                let runEnd = i;
+                while (runEnd < groups.length && groups[runEnd] === 1) runEnd++;
+                const runLen = runEnd - i;
+                if (runLen === 1) {
+                    if (i === 0) {
+                        out.push('ta');
+                    } else {
+                        out.push('ke');
+                    }
+                } else {
+                    const words = PARTITION_SHORT_WORDS[runLen] || PARTITION_SHORT_WORDS[4];
+                    out.push(...words.slice(0, runLen));
+                }
+                i = runEnd;
+            } else {
+                // Nota larga (duración >= 2)
+                if (i === 0) {
+                    out.push('ta');
+                } else if (i === groups.length - 1 && out[out.length - 1] === 'dim') {
+                    out.push('ta');
+                } else {
+                    out.push('dim');
+                }
+                i++;
+            }
+        }
+        return out;
+    }
+
+    function partitionToBeat(n, groups) {
+        const states = [];
+        const allOnes = groups.every((g) => g === 1);
+        if (allOnes) {
+            for (let i = 0; i < n; i++) states.push(1);
+        } else {
+            groups.forEach((len) => {
+                for (let i = 0; i < len; i++) {
+                    states.push(i === 0 ? 1 : 3);
+                }
+            });
+        }
+        const beat = createSimpleBeat(n, states);
+        beat.isPartition = true;
+        return beat;
+    }
+
+    // Convierte una duración en matras ligadas a figuras musicales tradicionales (con puntillos)
+    function durationToTraditionalFigures(unitBeams, dur) {
+        if (dur <= 1) return [{ beams: unitBeams, dots: 0, offset: 0 }];
+        if (dur === 2) return [{ beams: Math.max(0, unitBeams - 1), dots: 0, offset: 0 }];
+        if (dur === 3) return [{ beams: Math.max(0, unitBeams - 1), dots: 1, offset: 0 }];
+        if (dur === 4) return [{ beams: Math.max(0, unitBeams - 2), dots: 0, offset: 0 }];
+        if (dur === 5) {
+            return [
+                { beams: Math.max(0, unitBeams - 2), dots: 0, offset: 0 },
+                { beams: unitBeams, dots: 0, offset: 4, tiedFromPrev: true }
+            ];
+        }
+        if (dur === 6) return [{ beams: Math.max(0, unitBeams - 2), dots: 1, offset: 0 }];
+        if (dur === 7) return [{ beams: Math.max(0, unitBeams - 2), dots: 2, offset: 0 }];
+        if (dur === 8) return [{ beams: Math.max(0, unitBeams - 3), dots: 0, offset: 0 }];
+        return [
+            { beams: Math.max(0, unitBeams - 3), dots: 0, offset: 0 },
+            { beams: unitBeams, dots: 0, offset: 8, tiedFromPrev: true }
+        ];
     }
 
     // =========================================================================
@@ -885,31 +1006,49 @@
     ];
 
     // Compases Tradicionales: Simples, Compuestos y de Amalgama / Aksak
+    // unitFigure: 'quarter' (♩), 'half' (𝅗𝅥), 'eighth' (♪), 'dotted-quarter' (♩.), 'dotted-half' (𝅗𝅥.)
     const METER_PRESETS = {
-        '2/4':      { num: 2,  den: 4, beats: 2,  build: () => [createSimpleBeat(2, [2, 1]), createSimpleBeat(2, [1, 1])] },
-        '3/4':      { num: 3,  den: 4, beats: 3,  build: () => [createSimpleBeat(2, [2, 1]), createSimpleBeat(2, [1, 1]), createSimpleBeat(2, [1, 1])] },
-        '4/4':      { num: 4,  den: 4, beats: 4,  build: () => [createSimpleBeat(2, [2, 1]), createSimpleBeat(2, [1, 1]), createSimpleBeat(2, [2, 1]), createSimpleBeat(2, [1, 1])] },
-        '2/2':      { num: 2,  den: 2, beats: 2,  build: () => [createSimpleBeat(4, [2, 1, 1, 1]), createSimpleBeat(4, [1, 1, 1, 1])] },
-        '3/2':      { num: 3,  den: 2, beats: 3,  build: () => [createSimpleBeat(4, [2, 1, 1, 1]), createSimpleBeat(4, [1, 1, 1, 1]), createSimpleBeat(4, [1, 1, 1, 1])] },
-        '4/2':      { num: 4,  den: 2, beats: 4,  build: () => [createSimpleBeat(4, [2, 1, 1, 1]), createSimpleBeat(4, [1, 1, 1, 1]), createSimpleBeat(4, [2, 1, 1, 1]), createSimpleBeat(4, [1, 1, 1, 1])] },
-        '6/8':      { num: 6,  den: 8, beats: 2,  build: () => [createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [2, 1, 1])] },
-        '9/8':      { num: 9,  den: 8, beats: 3,  build: () => [createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [2, 1, 1])] },
-        '12/8':     { num: 12, den: 8, beats: 4,  build: () => [createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [1, 1, 1]), createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [1, 1, 1])] },
-        '6/4':      { num: 6,  den: 4, beats: 2,  build: () => [createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [2, 1, 1])] },
-        '9/4':      { num: 9,  den: 4, beats: 3,  build: () => [createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [2, 1, 1])] },
-        '12/4':     { num: 12, den: 4, beats: 4,  build: () => [createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [1, 1, 1]), createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [1, 1, 1])] },
-        '5/4-32':   { num: 5,  den: 4, beats: 5,  build: () => buildPulseTrack(5, [0, 3]) },
-        '5/4-23':   { num: 5,  den: 4, beats: 5,  build: () => buildPulseTrack(5, [0, 2]) },
-        '5/8-32':   { num: 5,  den: 8, beats: 5,  build: () => buildPulseTrack(5, [0, 3]) },
-        '7/4-43':   { num: 7,  den: 4, beats: 7,  build: () => buildPulseTrack(7, [0, 4]) },
-        '7/8-223':  { num: 7,  den: 8, beats: 7,  build: () => buildPulseTrack(7, [0, 2, 4]) },
-        '7/8-322':  { num: 7,  den: 8, beats: 7,  build: () => buildPulseTrack(7, [0, 3, 5]) },
-        '8/8-332':  { num: 8,  den: 8, beats: 8,  build: () => buildPulseTrack(8, [0, 3, 6]) },
-        '9/8-2223': { num: 9,  den: 8, beats: 9,  build: () => buildPulseTrack(9, [0, 2, 4, 6]) },
-        '10/8-3322':{ num: 10, den: 8, beats: 10, build: () => buildPulseTrack(10, [0, 3, 6, 8]) },
-        '11/8-3332':{ num: 11, den: 8, beats: 11, build: () => buildPulseTrack(11, [0, 3, 6, 9]) },
-        '15/8':     { num: 15, den: 8, beats: 5,  build: () => Array.from({ length: 5 }, (_, i) => createSimpleBeat(3, [i === 0 || i === 3 ? 2 : 1, 1, 1])) }
+        '2/4':      { num: 2,  den: 4, beats: 2,  unitFigure: 'quarter',        unitName: 'Negra (♩)',               build: () => [createSimpleBeat(2, [2, 1]), createSimpleBeat(2, [1, 1])] },
+        '3/4':      { num: 3,  den: 4, beats: 3,  unitFigure: 'quarter',        unitName: 'Negra (♩)',               build: () => [createSimpleBeat(2, [2, 1]), createSimpleBeat(2, [1, 1]), createSimpleBeat(2, [1, 1])] },
+        '4/4':      { num: 4,  den: 4, beats: 4,  unitFigure: 'quarter',        unitName: 'Negra (♩)',               build: () => [createSimpleBeat(2, [2, 1]), createSimpleBeat(2, [1, 1]), createSimpleBeat(2, [2, 1]), createSimpleBeat(2, [1, 1])] },
+        '3/8':      { num: 3,  den: 8, beats: 3,  unitFigure: 'eighth',         unitName: 'Corchea (♪)',             build: () => buildPulseTrack(3, [0]) },
+        '2/2':      { num: 2,  den: 2, beats: 2,  unitFigure: 'half',           unitName: 'Blanca (𝅗𝅥)',              build: () => [createSimpleBeat(4, [2, 1, 1, 1]), createSimpleBeat(4, [1, 1, 1, 1])] },
+        '3/2':      { num: 3,  den: 2, beats: 3,  unitFigure: 'half',           unitName: 'Blanca (𝅗𝅥)',              build: () => [createSimpleBeat(4, [2, 1, 1, 1]), createSimpleBeat(4, [1, 1, 1, 1]), createSimpleBeat(4, [1, 1, 1, 1])] },
+        '4/2':      { num: 4,  den: 2, beats: 4,  unitFigure: 'half',           unitName: 'Blanca (𝅗𝅥)',              build: () => [createSimpleBeat(4, [2, 1, 1, 1]), createSimpleBeat(4, [1, 1, 1, 1]), createSimpleBeat(4, [2, 1, 1, 1]), createSimpleBeat(4, [1, 1, 1, 1])] },
+        '6/8':      { num: 6,  den: 8, beats: 2,  unitFigure: 'dotted-quarter', unitName: 'Negra con puntillo (♩.)', build: () => [createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [2, 1, 1])] },
+        '9/8':      { num: 9,  den: 8, beats: 3,  unitFigure: 'dotted-quarter', unitName: 'Negra con puntillo (♩.)', build: () => [createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [2, 1, 1])] },
+        '12/8':     { num: 12, den: 8, beats: 4,  unitFigure: 'dotted-quarter', unitName: 'Negra con puntillo (♩.)', build: () => [createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [1, 1, 1]), createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [1, 1, 1])] },
+        '6/4':      { num: 6,  den: 4, beats: 2,  unitFigure: 'dotted-half',    unitName: 'Blanca con puntillo (𝅗𝅥.)',build: () => [createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [2, 1, 1])] },
+        '9/4':      { num: 9,  den: 4, beats: 3,  unitFigure: 'dotted-half',    unitName: 'Blanca con puntillo (𝅗𝅥.)',build: () => [createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [2, 1, 1])] },
+        '12/4':     { num: 12, den: 4, beats: 4,  unitFigure: 'dotted-half',    unitName: 'Blanca con puntillo (𝅗𝅥.)',build: () => [createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [1, 1, 1]), createSimpleBeat(3, [2, 1, 1]), createSimpleBeat(3, [1, 1, 1])] },
+        '5/4-32':   { num: 5,  den: 4, beats: 5,  unitFigure: 'quarter',        unitName: 'Negra (♩)',               build: () => buildPulseTrack(5, [0, 3]) },
+        '5/4-23':   { num: 5,  den: 4, beats: 5,  unitFigure: 'quarter',        unitName: 'Negra (♩)',               build: () => buildPulseTrack(5, [0, 2]) },
+        '5/8-32':   { num: 5,  den: 8, beats: 5,  unitFigure: 'eighth',         unitName: 'Corchea (♪)',             build: () => buildPulseTrack(5, [0, 3]) },
+        '7/4-43':   { num: 7,  den: 4, beats: 7,  unitFigure: 'quarter',        unitName: 'Negra (♩)',               build: () => buildPulseTrack(7, [0, 4]) },
+        '7/8-223':  { num: 7,  den: 8, beats: 7,  unitFigure: 'eighth',         unitName: 'Corchea (♪)',             build: () => buildPulseTrack(7, [0, 2, 4]) },
+        '7/8-322':  { num: 7,  den: 8, beats: 7,  unitFigure: 'eighth',         unitName: 'Corchea (♪)',             build: () => buildPulseTrack(7, [0, 3, 5]) },
+        '8/8-332':  { num: 8,  den: 8, beats: 8,  unitFigure: 'eighth',         unitName: 'Corchea (♪)',             build: () => buildPulseTrack(8, [0, 3, 6]) },
+        '9/8-2223': { num: 9,  den: 8, beats: 9,  unitFigure: 'eighth',         unitName: 'Corchea (♪)',             build: () => buildPulseTrack(9, [0, 2, 4, 6]) },
+        '10/8-3322':{ num: 10, den: 8, beats: 10, unitFigure: 'eighth',         unitName: 'Corchea (♪)',             build: () => buildPulseTrack(10, [0, 3, 6, 8]) },
+        '11/8-3332':{ num: 11, den: 8, beats: 11, unitFigure: 'eighth',         unitName: 'Corchea (♪)',             build: () => buildPulseTrack(11, [0, 3, 6, 9]) },
+        '15/8':     { num: 15, den: 8, beats: 5,  unitFigure: 'dotted-quarter', unitName: 'Negra con puntillo (♩.)', build: () => Array.from({ length: 5 }, (_, i) => createSimpleBeat(3, [i === 0 || i === 3 ? 2 : 1, 1, 1])) }
     };
+
+    function getCurrentBeatUnitMeta() {
+        const preset = METER_PRESETS[state.selectedMeter];
+        if (preset) return { figure: preset.unitFigure, name: preset.unitName };
+        return { figure: 'quarter', name: 'Negra (♩)' };
+    }
+
+    function buildBeatUnitTrack(numBeats, meterBeats = null) {
+        const meta = getCurrentBeatUnitMeta();
+        return Array.from({ length: numBeats }, (_, i) => {
+            const isDownbeat = meterBeats ? i % meterBeats === 0 : i === 0;
+            const b = createSimpleBeat(1, [isDownbeat ? 2 : 1]);
+            b.beatUnitFigure = meta.figure;
+            return b;
+        });
+    }
 
     // Rutinas predeterminadas (Playlist de Estudio)
     const BUILTIN_ROUTINES = [
@@ -950,6 +1089,8 @@
         timeSigNum: 4,
         timeSigDen: 4,
         abbrTimeSig: false,
+        partitionMode: false,
+        partitionMeterBeats: null,
         trackBEnabled: false,
         trackBMode: 'sync', // 'sync' | 'polymeter' | 'poly'
         trackBBeats: 3,
@@ -967,9 +1108,19 @@
         volA: 1.0,
         volB: 0.85,
         volPulse: 0.5,
-        soundTimbre: 'woodblock', // woodblock | clave | rimshot | cowbell | hihat | digital | solkattu
+        panA: 0,
+        panB: 0,
+        soundTimbre: 'solkattu', // solkattu | woodblock | clave | rimshot | cowbell | hihat | digital
         solkattuVoiceOn: false,
         pitchDiff: true,
+        droneOn: false,
+        droneNote: 'C',
+        droneVol: 0.25,
+        countInBars: 0,
+        swingPercent: 50,
+        loopEnabled: false,
+        loopStartBeat: 1,
+        loopEndBeat: 4,
         flashOn: false,
         vibrateOn: false,
         silenceOn: false,
@@ -1005,13 +1156,28 @@
     // Audio & Scheduling Runtime
     let audioCtx = null;
     let sessionGain = null;
+    let pannerA = null;
+    let pannerB = null;
     let noiseBuffer = null;
     let glottalWave = null;
     let timerWorker = null;
     let wakeLockSentinel = null;
     let practiceTimerId = null;
 
+    // Drone Runtime
+    let droneNodes = null;
+
+    // Precision Evaluator Runtime (Tap Pad + Microphone)
+    const scheduledHitTimes = [];
+    let precisionHits = 0;
+    let precisionExact = 0;
+    let micStream = null;
+    let micAnalyser = null;
+    let micRafId = null;
+    let lastMicOnsetTime = 0;
+
     let isPlaying = false;
+    let countInRemaining = 0;
     let currentBeatA = 0;
     let currentBeatB = 0;
     let totalBeatCount = 0;
@@ -1106,6 +1272,8 @@
             if (parsed.timeSigNum) state.timeSigNum = parsed.timeSigNum;
             if (parsed.timeSigDen) state.timeSigDen = parsed.timeSigDen;
             if (parsed.abbrTimeSig !== undefined) state.abbrTimeSig = !!parsed.abbrTimeSig;
+            if (parsed.partitionMode !== undefined) state.partitionMode = !!parsed.partitionMode;
+            if (parsed.partitionMeterBeats !== undefined) state.partitionMeterBeats = parsed.partitionMeterBeats;
             if (parsed.trackBBeats) state.trackBBeats = clamp(parsed.trackBBeats, 1, 16);
             if (parsed.trackBMode === 'poly' || parsed.trackBMode === 'polymeter' || parsed.trackBMode === 'sync') {
                 state.trackBMode = parsed.trackBMode;
@@ -1123,9 +1291,18 @@
             if (parsed.volA !== undefined) state.volA = clamp(parsed.volA, 0, 1);
             if (parsed.volB !== undefined) state.volB = clamp(parsed.volB, 0, 1);
             if (parsed.volPulse !== undefined) state.volPulse = clamp(parsed.volPulse, 0, 1);
+            if (parsed.panA !== undefined) state.panA = clamp(parsed.panA, -1, 1);
+            if (parsed.panB !== undefined) state.panB = clamp(parsed.panB, -1, 1);
             if (parsed.soundTimbre) state.soundTimbre = parsed.soundTimbre;
             if (parsed.solkattuVoiceOn !== undefined) state.solkattuVoiceOn = !!parsed.solkattuVoiceOn;
             if (parsed.pitchDiff !== undefined) state.pitchDiff = !!parsed.pitchDiff;
+            if (parsed.droneNote) state.droneNote = parsed.droneNote;
+            if (parsed.droneVol !== undefined) state.droneVol = clamp(parsed.droneVol, 0.05, 0.6);
+            if (parsed.countInBars !== undefined) state.countInBars = clamp(parsed.countInBars, 0, 2);
+            if (parsed.swingPercent !== undefined) state.swingPercent = clamp(parsed.swingPercent, 50, 75);
+            if (parsed.loopEnabled !== undefined) state.loopEnabled = !!parsed.loopEnabled;
+            if (parsed.loopStartBeat) state.loopStartBeat = clamp(parsed.loopStartBeat, 1, 16);
+            if (parsed.loopEndBeat) state.loopEndBeat = clamp(parsed.loopEndBeat, 1, 16);
             if (parsed.flashOn !== undefined) state.flashOn = !!parsed.flashOn;
             if (parsed.vibrateOn !== undefined) state.vibrateOn = !!parsed.vibrateOn;
             if (parsed.silenceOn !== undefined) state.silenceOn = !!parsed.silenceOn;
@@ -1142,6 +1319,33 @@
             ensureTrackLengths();
         } catch (e) {
             console.warn('Error cargando estado:', e);
+        }
+        loadFromUrlHash();
+    }
+
+    function loadFromUrlHash() {
+        try {
+            if (!location.hash || !location.hash.startsWith('#p=')) return;
+            const b64 = decodeURIComponent(location.hash.slice(3));
+            const json = decodeURIComponent(escape(atob(b64)));
+            const shared = JSON.parse(json);
+            if (shared && shared.tracks && Array.isArray(shared.tracks.A)) {
+                state.beatsPerBar = clamp(shared.beatsPerBar || shared.tracks.A.length, 1, 16);
+                state.currentBPM = clamp(shared.currentBPM || 60, 20, 400);
+                state.selectedMeter = shared.selectedMeter || 'custom';
+                state.timeSigNum = shared.timeSigNum || state.beatsPerBar;
+                state.timeSigDen = shared.timeSigDen || 4;
+                state.trackBEnabled = !!shared.trackBEnabled;
+                state.trackBMode = shared.trackBMode || 'sync';
+                state.trackBBeats = clamp(shared.trackBBeats || 3, 1, 16);
+                state.dualView = !!shared.dualView;
+                state.partitionMode = !!shared.partitionMode;
+                state.partitionMeterBeats = shared.partitionMeterBeats || null;
+                state.tracks = shared.tracks;
+                ensureTrackLengths();
+            }
+        } catch (e) {
+            console.warn('Enlace compartido inválido:', e);
         }
     }
 
@@ -1200,7 +1404,18 @@
         btnTheme: $('btn-theme'),
         btnLock: $('btn-lock'),
         btnReset: $('btn-reset'),
+        btnTutorial: $('btn-tutorial'),
         btnHelp: $('btn-help'),
+        mobileNavTabs: $('mobile-nav-tabs'),
+        tourOverlay: $('tour-overlay'),
+        tourStepBadge: $('tour-step-badge'),
+        tourTitle: $('tour-title'),
+        tourDesc: $('tour-desc'),
+        tourTip: $('tour-tip'),
+        tourDots: $('tour-dots'),
+        btnTourClose: $('btn-tour-close'),
+        btnTourPrev: $('btn-tour-prev'),
+        btnTourNext: $('btn-tour-next'),
         // Banners
         routineBanner: $('routine-banner'),
         routineBannerText: $('routine-banner-text'),
@@ -1223,10 +1438,15 @@
         btnCursorToggle: $('btn-cursor-toggle'),
         btnToggleTrackB: $('btn-toggle-track-b'),
         btnFocusMode: $('btn-focus-mode'),
+        btnPrint: $('btn-print'),
+        btnExportMidi: $('btn-export-midi'),
+        btnShareUrl: $('btn-share-url'),
+        printMeta: $('print-meta'),
         svgWrapper: $('svg-scroll-wrapper'),
         notationSvg: $('notation-svg'),
         simpleTracker: $('simple-beat-tracker'),
         simpleTrackerRow: $('simple-tracker-row'),
+        countinAlert: $('countin-alert'),
         trainerAlert: $('trainer-alert'),
         speedAlert: $('speed-alert'),
         // BPM
@@ -1254,13 +1474,34 @@
         volASlider: $('vol-a'),
         volBSlider: $('vol-b'),
         volPulseSlider: $('vol-pulse'),
+        panASlider: $('pan-a'),
+        panBSlider: $('pan-b'),
+        btnPanSplit: $('btn-pan-split'),
         selectTimbre: $('select-timbre'),
         toggleSolkattuVoice: $('toggle-solkattu-voice'),
         togglePitchDiff: $('toggle-pitch-diff'),
+        toggleDrone: $('toggle-drone'),
+        droneConfig: $('drone-config'),
+        selectDroneNote: $('select-drone-note'),
+        droneVolSlider: $('drone-vol'),
         // Trainers
+        selectCountIn: $('select-count-in'),
+        swingSlider: $('swing-slider'),
+        swingVal: $('swing-val'),
+        toggleLoopAB: $('toggle-loop-ab'),
+        loopABConfig: $('loop-ab-config'),
+        loopStartInput: $('loop-start-input'),
+        loopEndInput: $('loop-end-input'),
         toggleCursor: $('toggle-cursor'),
         toggleFlash: $('toggle-flash'),
         toggleVibrate: $('toggle-vibrate'),
+        // Precision Evaluator
+        precisionNeedle: $('precision-needle'),
+        precisionMs: $('precision-ms'),
+        precisionAcc: $('precision-acc'),
+        btnPrecisionPad: $('btn-precision-pad'),
+        btnPrecisionMic: $('btn-precision-mic'),
+        btnPrecisionReset: $('btn-precision-reset'),
         toggleSilence: $('toggle-silence'),
         silenceConfig: $('silence-config'),
         silencePlayInput: $('silence-play-bars'),
@@ -1292,6 +1533,9 @@
         progressBarFill: $('progress-bar-fill'),
         curriculumFilters: $('curriculum-filters'),
         curriculumGrid: $('curriculum-grid'),
+        partDivSelect: $('part-div-select'),
+        partSetsRow: $('part-sets-row'),
+        btnPartRandom: $('btn-part-random'),
         randCategory: $('rand-category'),
         randBeats: $('rand-beats'),
         randDifficulty: $('rand-difficulty'),
@@ -1361,6 +1605,90 @@
         sessionGain = audioCtx.createGain();
         sessionGain.gain.setValueAtTime(1.0, audioCtx.currentTime);
         sessionGain.connect(audioCtx.destination);
+
+        if (audioCtx.createStereoPanner) {
+            pannerA = audioCtx.createStereoPanner();
+            pannerA.pan.setValueAtTime(state.panA, audioCtx.currentTime);
+            pannerA.connect(sessionGain);
+
+            pannerB = audioCtx.createStereoPanner();
+            pannerB.pan.setValueAtTime(state.panB, audioCtx.currentTime);
+            pannerB.connect(sessionGain);
+        } else {
+            pannerA = sessionGain;
+            pannerB = sessionGain;
+        }
+    }
+
+    function getTrackDest(isTrackB, isPulse = false) {
+        if (isPulse) return sessionGain;
+        return isTrackB ? (pannerB || sessionGain) : (pannerA || sessionGain);
+    }
+
+    // Dron / Pedal de Referencia (Tanpura armónica cálida)
+    const DRONE_FREQS = {
+        C: 130.81, 'C#': 138.59, D: 146.83, 'D#': 155.56, E: 164.81, F: 174.61,
+        'F#': 185.00, G: 196.00, 'G#': 207.65, A: 220.00, 'A#': 233.08, B: 246.94
+    };
+
+    function startDrone() {
+        stopDrone();
+        initAudio();
+        const baseFreq = DRONE_FREQS[state.droneNote] || 130.81;
+        const master = audioCtx.createGain();
+        master.gain.setValueAtTime(0.001, audioCtx.currentTime);
+        master.gain.linearRampToValueAtTime(state.droneVol * 0.45, audioCtx.currentTime + 0.35);
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(780, audioCtx.currentTime);
+
+        const ratios = [
+            { mult: 1.0, type: 'sawtooth', gain: 0.42 },
+            { mult: 1.5, type: 'triangle', gain: 0.28 },
+            { mult: 2.0, type: 'sine',     gain: 0.22 }
+        ];
+        const oscs = ratios.map((r) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = r.type;
+            osc.frequency.setValueAtTime(baseFreq * r.mult, audioCtx.currentTime);
+            g.gain.setValueAtTime(r.gain, audioCtx.currentTime);
+            osc.connect(g);
+            g.connect(filter);
+            osc.start();
+            return osc;
+        });
+
+        filter.connect(master);
+        master.connect(audioCtx.destination);
+        droneNodes = { oscs, master, filter };
+    }
+
+    function stopDrone() {
+        if (!droneNodes) return;
+        const { oscs, master } = droneNodes;
+        droneNodes = null;
+        try {
+            const now = audioCtx ? audioCtx.currentTime : 0;
+            master.gain.cancelScheduledValues(now);
+            master.gain.setValueAtTime(master.gain.value, now);
+            master.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+            setTimeout(() => {
+                oscs.forEach((o) => { try { o.stop(); o.disconnect(); } catch {} });
+                try { master.disconnect(); } catch {}
+            }, 180);
+        } catch {}
+    }
+
+    function updateDroneLive() {
+        if (!state.droneOn) { stopDrone(); return; }
+        if (!droneNodes) { startDrone(); return; }
+        const baseFreq = DRONE_FREQS[state.droneNote] || 130.81;
+        const now = audioCtx.currentTime;
+        const mults = [1.0, 1.5, 2.0];
+        droneNodes.oscs.forEach((o, i) => o.frequency.setTargetAtTime(baseFreq * mults[i], now, 0.04));
+        droneNodes.master.gain.setTargetAtTime(state.droneVol * 0.45, now, 0.05);
     }
 
     function playSolkattuVoice(time, syllable, isAccent, isTrackB, isMuted, noteDurSec = 0.14) {
@@ -1368,7 +1696,8 @@
         const trackVol = isTrackB ? state.volB : state.volA;
         if (trackVol <= 0.01) return;
 
-        const spec = SYLLABLE_FORMANTS[syllable] || SYLLABLE_FORMANTS.Ta;
+        const sylKey = syllable.charAt(0).toUpperCase() + syllable.slice(1).toLowerCase();
+        const spec = SYLLABLE_FORMANTS[sylKey] || SYLLABLE_FORMANTS.Ta;
         const dur = clamp(noteDurSec * 0.78, 0.068, spec.nasal ? 0.19 : 0.155);
         const amp = (isAccent ? 0.80 : 0.48) * trackVol;
 
@@ -1441,8 +1770,9 @@
             gNasal.connect(warmth);
         }
 
+        const dest = getTrackDest(isTrackB, false);
         warmth.connect(voiceEnv);
-        voiceEnv.connect(sessionGain);
+        voiceEnv.connect(dest);
 
         // Micro-reflexión de sala (18 ms muy suave) para sensación acústica orgánica
         const roomDelay = audioCtx.createDelay(0.05);
@@ -1451,7 +1781,7 @@
         roomGain.gain.setValueAtTime(0.16, voiceStart);
         voiceEnv.connect(roomDelay);
         roomDelay.connect(roomGain);
-        roomGain.connect(sessionGain);
+        roomGain.connect(dest);
 
         osc.start(voiceStart);
         osc.stop(voiceStart + voiceDur + 0.02);
@@ -1471,6 +1801,22 @@
 
         let trackVol = type === 'pulse' ? state.volPulse : (isTrackB ? state.volB : state.volA);
         if (trackVol <= 0.01) return;
+
+        // Click de cuenta previa (Count-in)
+        if (type === 'countin') {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(isSam ? 1760 : 1320, time);
+            g.gain.setValueAtTime(0.001, time);
+            g.gain.linearRampToValueAtTime(0.65, time + 0.002);
+            g.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
+            osc.connect(g);
+            g.connect(sessionGain);
+            osc.start(time);
+            osc.stop(time + 0.05);
+            return;
+        }
 
         if (type === 'pulse') {
             const osc = audioCtx.createOscillator();
@@ -1514,6 +1860,7 @@
 
         const amp = (isAccent ? 0.92 : 0.46) * trackVol;
         const timbre = state.soundTimbre;
+        const dest = getTrackDest(isTrackB, false);
 
         if (timbre === 'woodblock') {
             const baseFreq = (isTrackB ? 980 : 1220) * pitchMult;
@@ -1526,10 +1873,10 @@
             g.gain.linearRampToValueAtTime(amp, time + 0.002);
             g.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
             osc.connect(g);
-            g.connect(sessionGain);
+            g.connect(dest);
             osc.start(time);
             osc.stop(time + 0.05);
-            triggerNoiseTransient(time, 3200, 1.5, amp * 0.25, 0.015);
+            triggerNoiseTransient(time, 3200, 1.5, amp * 0.25, 0.015, 'bandpass', dest);
             return;
         }
 
@@ -1543,7 +1890,7 @@
             g.gain.linearRampToValueAtTime(amp * 0.9, time + 0.0015);
             g.gain.exponentialRampToValueAtTime(0.001, time + 0.038);
             osc.connect(g);
-            g.connect(sessionGain);
+            g.connect(dest);
             osc.start(time);
             osc.stop(time + 0.042);
             return;
@@ -1560,10 +1907,10 @@
             g.gain.linearRampToValueAtTime(amp * 0.85, time + 0.002);
             g.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
             osc.connect(g);
-            g.connect(sessionGain);
+            g.connect(dest);
             osc.start(time);
             osc.stop(time + 0.045);
-            triggerNoiseTransient(time, 2600, 2.2, amp * 0.75, 0.032);
+            triggerNoiseTransient(time, 2600, 2.2, amp * 0.75, 0.032, 'bandpass', dest);
             return;
         }
 
@@ -1587,13 +1934,13 @@
             g.gain.linearRampToValueAtTime(amp * 0.55, time + 0.002);
             g.gain.exponentialRampToValueAtTime(0.001, time + 0.08);
             filter.connect(g);
-            g.connect(sessionGain);
+            g.connect(dest);
             return;
         }
 
         if (timbre === 'hihat') {
             const freq = (isTrackB ? 5500 : 7800) * (isAccent ? 1.1 : 0.9);
-            triggerNoiseTransient(time, freq, 1.0, amp * 0.85, isAccent ? 0.055 : 0.025, 'highpass');
+            triggerNoiseTransient(time, freq, 1.0, amp * 0.85, isAccent ? 0.055 : 0.025, 'highpass', dest);
             return;
         }
 
@@ -1606,12 +1953,12 @@
         g.gain.linearRampToValueAtTime(amp * 0.42, time + 0.001);
         g.gain.exponentialRampToValueAtTime(0.001, time + 0.028);
         osc.connect(g);
-        g.connect(sessionGain);
+        g.connect(dest);
         osc.start(time);
         osc.stop(time + 0.032);
     }
 
-    function triggerNoiseTransient(time, freq, q, gainVal, duration, filterType = 'bandpass') {
+    function triggerNoiseTransient(time, freq, q, gainVal, duration, filterType = 'bandpass', destNode = null) {
         if (!noiseBuffer || !audioCtx || !sessionGain) return;
         const src = audioCtx.createBufferSource();
         src.buffer = noiseBuffer;
@@ -1625,7 +1972,7 @@
         g.gain.exponentialRampToValueAtTime(0.001, time + duration);
         src.connect(filter);
         filter.connect(g);
-        g.connect(sessionGain);
+        g.connect(destNode || sessionGain);
         src.start(time);
         src.stop(time + duration + 0.005);
     }
@@ -1690,7 +2037,9 @@
         const beat = trackArr[beatIdx];
         if (!beat) return;
 
-        const isSam = beatIdx === 0;
+        const isSam = state.partitionMode && state.partitionMeterBeats
+            ? beatIdx % state.partitionMeterBeats === 0
+            : beatIdx === 0;
         const trackKey = isTrackB ? 'B' : 'A';
         const solMap = isTrackB ? cachedSolkattuB : cachedSolkattuA;
 
@@ -1710,17 +2059,30 @@
 
         const baseDur = beatDuration / beat.base;
         let globalNoteIdx = 0;
+        const swingRatio = (state.swingPercent - 50) / 50; // 0.0 en 50%, 0.32 en 66%, 0.50 en 75%
 
         for (let b = 0; b < beat.base; b++) {
             const subCount = beat.subDivs[b];
             const subDur = baseDur / subCount;
+            const applySwingToSub = swingRatio > 0 && (subCount === 2 || subCount === 4);
+            const applySwingToBase = swingRatio > 0 && beat.base === 2 && subCount === 1 && b === 1;
 
             for (let s = 0; s < subCount; s++) {
-                const noteTime = startTime + b * baseDur + s * subDur;
+                let swingShift = 0;
+                if (applySwingToSub && s % 2 === 1) swingShift = subDur * swingRatio;
+                else if (applySwingToBase) swingShift = baseDur * swingRatio * 0.5;
+
+                const noteTime = startTime + b * baseDur + s * subDur + swingShift;
                 const noteState = beat.states[globalNoteIdx];
                 const capturedIdx = globalNoteIdx;
                 const solObj = solMap.get(`${beatIdx}-${capturedIdx}`);
                 const syllable = solObj ? solObj.text : '';
+
+                // Registrar tiempos objetivo de Pista A para el Evaluador de Precisión (ms)
+                if (!isTrackB && (noteState === 1 || noteState === 2)) {
+                    scheduledHitTimes.push(noteTime);
+                    if (scheduledHitTimes.length > 64) scheduledHitTimes.shift();
+                }
 
                 if (noteState === 2) {
                     playTone(noteTime, 'accent', isTrackB, isSam && capturedIdx === 0, isMuted, syllable, subDur);
@@ -1750,9 +2112,44 @@
         }
     }
 
+    function getLoopBounds() {
+        if (!state.loopEnabled) return { start: 0, end: state.beatsPerBar - 1 };
+        const s = clamp((state.loopStartBeat || 1) - 1, 0, state.beatsPerBar - 1);
+        const e = clamp((state.loopEndBeat || state.beatsPerBar) - 1, s, state.beatsPerBar - 1);
+        return { start: s, end: e };
+    }
+
     function scheduler() {
         while (nextBeatTimeA < audioCtx.currentTime + LOOKAHEAD_SEC) {
-            if (currentBeatA === 0) {
+            const beatDurA = 60.0 / state.currentBPM;
+
+            // 0. Cuenta Previa (Count-in) antes de empezar el compás 1
+            if (countInRemaining > 0) {
+                const totalCI = state.countInBars * state.beatsPerBar;
+                const ciBeatNum = ((totalCI - countInRemaining) % state.beatsPerBar) + 1;
+                const isFirstCI = ciBeatNum === 1;
+                playTone(nextBeatTimeA, 'countin', false, isFirstCI, false);
+                const capturedRem = countInRemaining;
+                scheduleVisualCallback(nextBeatTimeA, () => {
+                    if (dom.countinAlert) {
+                        dom.countinAlert.classList.remove('hidden');
+                        dom.countinAlert.textContent = `⏱ CUENTA PREVIA: ${ciBeatNum} / ${state.beatsPerBar} (faltan ${capturedRem})`;
+                    }
+                });
+                countInRemaining--;
+                if (countInRemaining === 0) {
+                    scheduleVisualCallback(nextBeatTimeA + beatDurA * 0.9, () => {
+                        if (dom.countinAlert) dom.countinAlert.classList.add('hidden');
+                    });
+                }
+                nextBeatTimeA += beatDurA;
+                continue;
+            }
+
+            const loop = getLoopBounds();
+            if (currentBeatA < loop.start || currentBeatA > loop.end) currentBeatA = loop.start;
+
+            if (currentBeatA === loop.start) {
                 barCounter++;
 
                 // Avance automático de Rutina de Estudio al completar los compases
@@ -1817,7 +2214,8 @@
 
                 // Polirritmia Independiente Pista B
                 if (state.trackBEnabled && state.trackBMode === 'poly') {
-                    const barDuration = state.beatsPerBar * (60.0 / state.currentBPM);
+                    const activeLen = loop.end - loop.start + 1;
+                    const barDuration = activeLen * (60.0 / state.currentBPM);
                     const beatDurB = barDuration / state.trackBBeats;
                     for (let b = 0; b < state.trackBBeats; b++) {
                         scheduleBeat(b, nextBeatTimeA + b * beatDurB, beatDurB, true, currentBarMuted);
@@ -1825,7 +2223,6 @@
                 }
             }
 
-            const beatDurA = 60.0 / state.currentBPM;
             scheduleBeat(currentBeatA, nextBeatTimeA, beatDurA, false, currentBarMuted);
 
             if (state.trackBEnabled && state.trackBMode === 'sync') {
@@ -1847,7 +2244,7 @@
             }
 
             nextBeatTimeA += beatDurA;
-            currentBeatA = (currentBeatA + 1) % state.beatsPerBar;
+            currentBeatA = currentBeatA >= loop.end ? loop.start : currentBeatA + 1;
             totalBeatCount++;
         }
     }
@@ -1886,8 +2283,11 @@
         cachedSolkattuA = computeBarSolkattu(state.tracks.A);
         cachedSolkattuB = computeBarSolkattu(state.tracks.B);
 
+        const loop = getLoopBounds();
         isPlaying = true;
-        currentBeatA = 0;
+        countInRemaining = state.countInBars * state.beatsPerBar;
+        scheduledHitTimes.length = 0;
+        currentBeatA = loop.start;
         currentBeatB = 0;
         totalBeatCount = 0;
         barCounter = 0;
@@ -1919,6 +2319,7 @@
             } catch {}
         }
         releaseWakeLock();
+        if (dom.countinAlert) dom.countinAlert.classList.add('hidden');
         dom.trainerAlert.classList.add('hidden');
         dom.speedAlert.classList.add('hidden');
         dom.systemCuePill.classList.add('hidden');
@@ -1953,8 +2354,53 @@
     }
 
     function computeBarSolkattu(trackData) {
+        const map = new Map();
+
+        // Si un tiempo contiene particiones con ligaduras (state === 3), aplica la gramática exacta de particiones (ta/ke/ki/te/di/mi/dim...)
+        const handledBeats = new Set();
+        trackData.forEach((beat, bIdx) => {
+            const hasTies = beat.states.includes(3);
+            const isSingleNoteFull = beat.states.length === 1;
+            const isPartitionBeat = (beat.isPartition || hasTies) && !beat.states.includes(0);
+            if (isPartitionBeat) {
+                const groups = [];
+                const attackIndices = [];
+                let g = 0;
+                while (g < beat.states.length) {
+                    if (beat.states[g] === 3) {
+                        map.set(`${bIdx}-${g}`, { text: '', phraseStartB: bIdx, phraseStartG: g, phraseLen: 0 });
+                        g++;
+                        continue;
+                    }
+                    let dur = 1;
+                    while (g + dur < beat.states.length && beat.states[g + dur] === 3) dur++;
+                    groups.push(dur);
+                    attackIndices.push(g);
+                    for (let k = 1; k < dur; k++) {
+                        map.set(`${bIdx}-${g + k}`, { text: '', phraseStartB: bIdx, phraseStartG: g + k, phraseLen: 0 });
+                    }
+                    g += dur;
+                }
+                const syls = getPartitionSolkattu(groups);
+                attackIndices.forEach((attIdx, idx) => {
+                    map.set(`${bIdx}-${attIdx}`, {
+                        text: syls[idx] || 'ta',
+                        phraseStartB: bIdx,
+                        phraseStartG: attIdx,
+                        phraseLen: 0
+                    });
+                });
+                handledBeats.add(bIdx);
+            } else if (isSingleNoteFull && beat.states[0] !== 0) {
+                map.set(`${bIdx}-0`, { text: 'ta', phraseStartB: bIdx, phraseStartG: 0, phraseLen: 1 });
+                handledBeats.add(bIdx);
+            }
+        });
+
+        // Para los tiempos sin ligaduras (o con fraseo cross-bar Jathi / polirritmia), usa el motor cross-bar
         const flat = [];
         trackData.forEach((beat, bIdx) => {
+            if (handledBeats.has(bIdx)) return;
             let gIdx = 0;
             for (let b = 0; b < beat.base; b++) {
                 for (let s = 0; s < beat.subDivs[b]; s++) {
@@ -1964,13 +2410,12 @@
             }
         });
 
-        const map = new Map();
         let i = 0;
         while (i < flat.length) {
             const item = flat[i];
             if (item.state === 0 || item.state === 3) {
                 map.set(`${item.bIdx}-${item.gIdx}`, {
-                    text: item.state === 3 ? '—' : '',
+                    text: item.state === 3 ? '' : '',
                     phraseStartB: item.bIdx,
                     phraseStartG: item.gIdx,
                     phraseLen: 0
@@ -2011,30 +2456,53 @@
             ? (state.isDarkMode ? 'rgba(16, 185, 129, 0.14)' : 'rgba(16, 185, 129, 0.08)')
             : (state.isDarkMode ? 'rgba(59, 130, 246, 0.16)' : 'rgba(59, 130, 246, 0.08)');
 
-        let html = '';
+        // Atenuar tiempos fuera del Bucle A-B y marcar límites [A / B]
+        const loop = getLoopBounds();
+        const isOutOfLoop = state.loopEnabled && trackKey === 'A' && (bIdx < loop.start || bIdx > loop.end);
+        let html = isOutOfLoop ? `<g opacity="0.34">` : `<g>`;
 
         // Hitbox de selección del tiempo
         html += `<rect class="beat-hitbox" data-track="${trackKey}" data-beat="${bIdx}" x="${x + 2}" y="${yOffset + 8}" width="${bw - 4}" height="148" rx="8"
             style="${isSelected ? `fill:${selectedFill}; stroke:${selectedStroke}; stroke-width:1.6;` : ''}" />`;
 
-        // Número de tiempo en la esquina superior izquierda (separado de los corchetes de agrupación)
-        const labelColor = isSelected ? selectedStroke : (bIdx === 0 ? '#f59e0b' : palette.mutedText);
+        if (state.loopEnabled && trackKey === 'A' && bIdx === loop.start) {
+            html += `<line x1="${x + 2}" y1="${yOffset + 12}" x2="${x + 2}" y2="${yOffset + 152}" stroke="#10b981" stroke-width="3" />`;
+        }
+        if (state.loopEnabled && trackKey === 'A' && bIdx === loop.end) {
+            html += `<line x1="${x + bw - 2}" y1="${yOffset + 12}" x2="${x + bw - 2}" y2="${yOffset + 152}" stroke="#10b981" stroke-width="3" />`;
+        }
+
+        // Número de tiempo (y número de compás "Comp. N" al inicio de cada compás completo en modo Particiones)
+        const displayBeatNum = state.partitionMode && state.partitionMeterBeats
+            ? (bIdx % state.partitionMeterBeats) + 1
+            : bIdx + 1;
+        const isMeasureStart = displayBeatNum === 1;
+        const labelColor = isSelected ? selectedStroke : (isMeasureStart ? '#f59e0b' : palette.mutedText);
         const badgeBg = isSelected
             ? (isTrackB ? 'rgba(16, 185, 129, 0.18)' : 'rgba(59, 130, 246, 0.18)')
             : (state.isDarkMode ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.06)');
-        html += `<rect x="${x + 7}" y="${yOffset + 12}" width="22" height="16" rx="4" fill="${badgeBg}" />`;
-        html += `<text x="${x + 18}" y="${yOffset + 23.5}" text-anchor="middle" font-size="10" font-weight="800" fill="${labelColor}">${bIdx + 1}</text>`;
+
+        if (state.partitionMode && state.partitionMeterBeats && isMeasureStart && trackKey === 'A') {
+            const measureNum = Math.floor(bIdx / state.partitionMeterBeats) + 1;
+            html += `<rect x="${x + 7}" y="${yOffset + 11}" width="54" height="17" rx="4" fill="rgba(245, 158, 11, 0.18)" stroke="rgba(245, 158, 11, 0.55)" stroke-width="1" />`;
+            html += `<text x="${x + 34}" y="${yOffset + 23}" text-anchor="middle" font-size="9.5" font-weight="900" fill="#d97706">Comp. ${measureNum}</text>`;
+        } else {
+            html += `<rect x="${x + 7}" y="${yOffset + 12}" width="22" height="16" rx="4" fill="${badgeBg}" />`;
+            html += `<text x="${x + 18}" y="${yOffset + 23.5}" text-anchor="middle" font-size="10" font-weight="800" fill="${labelColor}">${displayBeatNum}</text>`;
+        }
 
         const innerPad = Math.min(20, bw * 0.12);
         const usableW = Math.max(10, bw - innerPad * 2);
         const stepX = totalNotes > 1 ? usableW / (totalNotes - 1) : 0;
 
-        const noteCoords = [];
+        const slotCoords = [];
         let gIdx = 0;
 
         for (let b = 0; b < beat.base; b++) {
             const subCount = beat.subDivs[b];
             const groupStartG = gIdx;
+            const effDiv = beat.base * subCount;
+            const unitBeams = effDiv <= 1 ? 0 : effDiv <= 3 ? 1 : effDiv <= 7 ? 2 : 3;
 
             for (let s = 0; s < subCount; s++) {
                 const cx = totalNotes === 1 ? x + bw / 2 : x + innerPad + gIdx * stepX;
@@ -2046,15 +2514,15 @@
                     row: rowIdx,
                     totalRows
                 });
-                noteCoords.push({ cx, gIdx, state: st });
+                slotCoords.push({ cx, gIdx, state: st, unitBeams });
                 gIdx++;
             }
 
             // Corchete solo para divisiones irregulares (3, 5, 6, 7, 9); nunca en potencias de 2 (1, 2, 4, 8)
             const isRegularPowerOf2 = subCount === 1 || subCount === 2 || subCount === 4 || subCount === 8;
             if (!isRegularPowerOf2) {
-                const first = noteCoords[groupStartG];
-                const last = noteCoords[gIdx - 1];
+                const first = slotCoords[groupStartG];
+                const last = slotCoords[gIdx - 1];
                 if (first && last && last.cx > first.cx) {
                     const midX = (first.cx + last.cx) / 2;
                     html += `<path d="M ${first.cx} ${yOffset + 49} L ${first.cx} ${yOffset + 44} L ${last.cx} ${yOffset + 44} L ${last.cx} ${yOffset + 49}" fill="none" stroke="${palette.mutedText}" stroke-width="1.2" />`;
@@ -2064,9 +2532,9 @@
         }
 
         // Corchete externo "3" cuando se selecciona la base Ternaria (beat.base === 3)
-        if (beat.base === 3 && noteCoords.length >= 2) {
-            const first = noteCoords[0];
-            const last = noteCoords[noteCoords.length - 1];
+        if (beat.base === 3 && slotCoords.length >= 2) {
+            const first = slotCoords[0];
+            const last = slotCoords[slotCoords.length - 1];
             const hasInnerTuplet = beat.subDivs.some((s) => s !== 1 && s !== 2 && s !== 4 && s !== 8);
             const brY = hasInnerTuplet ? yOffset + 32 : yOffset + 44;
             const midX = (first.cx + last.cx) / 2;
@@ -2074,54 +2542,230 @@
             html += `<text x="${midX}" y="${brY - 3}" text-anchor="middle" font-size="9" font-weight="800" fill="${palette.mutedText}">3</text>`;
         }
 
-        // Barra de unión (beam)
-        const activeCoords = noteCoords.filter((n) => n.state !== 0);
-        if (totalNotes > 1 && activeCoords.length >= 2) {
-            const x1 = activeCoords[0].cx + 5.5;
-            const x2 = activeCoords[activeCoords.length - 1].cx + 5.5;
-            html += `<line x1="${x1}" y1="${yOffset + 56}" x2="${x2}" y2="${yOffset + 56}" stroke="${palette.noteColor}" stroke-width="3.6" stroke-linecap="round" />`;
-            if (totalNotes >= 4) {
-                html += `<line x1="${x1}" y1="${yOffset + 63}" x2="${x2}" y2="${yOffset + 63}" stroke="${palette.noteColor}" stroke-width="2.6" stroke-linecap="round" />`;
+        // Consolidar notas ligadas (state === 3) y silencios consecutivos (state === 0) en figuras musicales tradicionales
+        const visualEvents = [];
+        let sIdx = 0;
+        while (sIdx < slotCoords.length) {
+            const slot = slotCoords[sIdx];
+            if (slot.state === 0) {
+                let rDur = 1;
+                while (
+                    sIdx + rDur < slotCoords.length &&
+                    slotCoords[sIdx + rDur].state === 0 &&
+                    slotCoords[sIdx + rDur].unitBeams === slot.unitBeams
+                ) {
+                    rDur++;
+                }
+                const rFigs = durationToTraditionalFigures(slot.unitBeams, rDur);
+                rFigs.forEach((rf) => {
+                    const targetSlot = slotCoords[sIdx + rf.offset] || slot;
+                    visualEvents.push({
+                        type: 'rest',
+                        cx: targetSlot.cx,
+                        gIdx: targetSlot.gIdx,
+                        beams: rf.beams,
+                        dots: rf.dots
+                    });
+                });
+                sIdx += rDur;
+                continue;
             }
+            if (slot.state === 3) {
+                // Ligadura que cruza desde el tiempo anterior (Síncopa real entre tiempos)
+                let tDur = 1;
+                while (
+                    sIdx + tDur < slotCoords.length &&
+                    slotCoords[sIdx + tDur].state === 3 &&
+                    slotCoords[sIdx + tDur].unitBeams === slot.unitBeams
+                ) {
+                    tDur++;
+                }
+                const tFigs = durationToTraditionalFigures(slot.unitBeams, tDur);
+                const prevBeatLast = bIdx > 0 ? svgNoteCoords.get(`${trackKey}-${bIdx - 1}-${state.tracks[trackKey][bIdx - 1].states.length - 1}`) : null;
+                const crossPrevX = prevBeatLast && prevBeatLast.row === rowIdx ? prevBeatLast.x : slot.cx - 22;
+                tFigs.forEach((tf, fIdx) => {
+                    const targetSlot = slotCoords[sIdx + tf.offset] || slot;
+                    visualEvents.push({
+                        type: 'note',
+                        cx: targetSlot.cx,
+                        gIdx: targetSlot.gIdx,
+                        state: 1,
+                        beams: tf.beams,
+                        dots: tf.dots,
+                        tiedFromPrev: true,
+                        prevCx: fIdx === 0 ? crossPrevX : slot.cx,
+                        isMainAttack: false
+                    });
+                });
+                sIdx += tDur;
+                continue;
+            }
+            // Ataque (1 o 2): contar cuántas ligaduras consecutivas (3) le siguen en este tiempo
+            let dur = 1;
+            while (
+                sIdx + dur < slotCoords.length &&
+                slotCoords[sIdx + dur].state === 3 &&
+                slotCoords[sIdx + dur].unitBeams === slot.unitBeams
+            ) {
+                dur++;
+            }
+            const figs = durationToTraditionalFigures(slot.unitBeams, dur);
+            // Si Pista B muestra la Unidad de Tiempo del compás (negra, blanca, corchea, negra con punto, blanca con punto)
+            const effectiveUnitFig =
+                beat.beatUnitFigure ||
+                (state.partitionMode && trackKey === 'B' && totalNotes === 1 ? getCurrentBeatUnitMeta().figure : null);
+            if (effectiveUnitFig && totalNotes === 1) {
+                const uf = effectiveUnitFig;
+                visualEvents.push({
+                    type: 'note',
+                    cx: slot.cx,
+                    gIdx: slot.gIdx,
+                    state: slot.state,
+                    beams: uf === 'eighth' ? 1 : 0,
+                    dots: uf === 'dotted-quarter' || uf === 'dotted-half' ? 1 : 0,
+                    hollow: uf === 'half' || uf === 'dotted-half',
+                    tiedFromPrev: false,
+                    prevCx: null,
+                    isMainAttack: true
+                });
+                sIdx += dur;
+                continue;
+            }
+            figs.forEach((fig, fIdx) => {
+                const targetSlot = slotCoords[sIdx + fig.offset] || slot;
+                visualEvents.push({
+                    type: 'note',
+                    cx: targetSlot.cx,
+                    gIdx: fIdx === 0 ? slot.gIdx : targetSlot.gIdx,
+                    state: fIdx === 0 ? slot.state : 1,
+                    beams: fig.beams,
+                    dots: fig.dots,
+                    tiedFromPrev: !!fig.tiedFromPrev,
+                    prevCx: fIdx > 0 ? slot.cx : null,
+                    isMainAttack: fIdx === 0
+                });
+            });
+            sIdx += dur;
         }
+
+        const rx = totalNotes >= 8 ? 5.6 : 6.8;
+        const ry = totalNotes >= 8 ? 4.2 : 5.0;
+        const stemOff = rx - 0.8;
+        const beamTopY = yOffset + 55;
+
+        // Barras de unión tradicionales (beams), corchetes parciales (stub beamlets) y corchetes sueltos (flags)
+        let runStart = 0;
+        while (runStart < visualEvents.length) {
+            if (visualEvents[runStart].type !== 'note' || visualEvents[runStart].beams < 1) {
+                runStart++;
+                continue;
+            }
+            let runEnd = runStart;
+            while (
+                runEnd + 1 < visualEvents.length &&
+                visualEvents[runEnd + 1].type === 'note' &&
+                visualEvents[runEnd + 1].beams >= 1
+            ) {
+                runEnd++;
+            }
+
+            if (runEnd === runStart) {
+                // Nota aislada con corchete(s) tradicional(es) (flag)
+                const ev = visualEvents[runStart];
+                const sx = ev.cx + stemOff;
+                const flagColor = ev.state === 2 ? accentColor : palette.noteColor;
+                for (let f = 0; f < ev.beams; f++) {
+                    const fy = beamTopY + f * 6.5;
+                    html += `<path d="M ${sx} ${fy} C ${sx + 9} ${fy + 3}, ${sx + 10} ${fy + 11}, ${sx + 5} ${fy + 16}" fill="none" stroke="${flagColor}" stroke-width="2.1" stroke-linecap="round" />`;
+                }
+            } else {
+                // Grupo unido por barra(s)
+                const firstEv = visualEvents[runStart];
+                const lastEv = visualEvents[runEnd];
+                // Nivel 1 (corchea) continuo en todo el grupo
+                html += `<line x1="${firstEv.cx + stemOff}" y1="${beamTopY}" x2="${lastEv.cx + stemOff}" y2="${beamTopY}" stroke="${palette.noteColor}" stroke-width="3.6" stroke-linecap="round" />`;
+
+                // Niveles 2 (semicorchea) y 3 (fusa) con barras parciales (stub beamlets) cuando corresponde
+                for (let lvl = 2; lvl <= 3; lvl++) {
+                    const ly = beamTopY + (lvl - 1) * 6.5;
+                    for (let k = runStart; k <= runEnd; k++) {
+                        if (visualEvents[k].beams < lvl) continue;
+                        const hasPrev = k > runStart && visualEvents[k - 1].beams >= lvl;
+                        const hasNext = k < runEnd && visualEvents[k + 1].beams >= lvl;
+                        if (hasNext) {
+                            html += `<line x1="${visualEvents[k].cx + stemOff}" y1="${ly}" x2="${visualEvents[k + 1].cx + stemOff}" y2="${ly}" stroke="${palette.noteColor}" stroke-width="2.7" stroke-linecap="round" />`;
+                        } else if (!hasPrev) {
+                            // Stub beamlet apuntando hacia el interior del grupo
+                            const dir = k === runStart ? 1 : -1;
+                            const xStart = visualEvents[k].cx + stemOff;
+                            html += `<line x1="${xStart}" y1="${ly}" x2="${xStart + dir * 11}" y2="${ly}" stroke="${palette.noteColor}" stroke-width="2.7" stroke-linecap="round" />`;
+                        }
+                    }
+                }
+            }
+            runStart = runEnd + 1;
+        }
+
+        // Hitboxes clicables en cada matra para edición directa en la partitura
+        slotCoords.forEach((sc) => {
+            html += `<rect class="interactive-note" data-track="${trackKey}" data-beat="${bIdx}" data-note="${sc.gIdx}" x="${sc.cx - 11}" y="${yOffset + 52}" width="22" height="72" rx="5" fill="transparent" style="cursor:pointer;" />`;
+        });
 
         const fontSizeSol = totalNotes >= 8 ? 9 : totalNotes >= 6 ? 10 : 11;
 
-        noteCoords.forEach((n, idx) => {
-            const { cx, gIdx: noteG, state: st } = n;
-            const sol = solkattuMap.get(`${bIdx}-${noteG}`);
-
-            html += `<g class="interactive-note" data-track="${trackKey}" data-beat="${bIdx}" data-note="${noteG}" style="cursor:pointer;">`;
-            html += `<rect x="${cx - 12}" y="${yOffset + 52}" width="24" height="70" rx="5" fill="transparent" />`;
-
-            if (st === 0) {
-                html += `<text id="svg-note-${trackKey}-${bIdx}-${noteG}" x="${cx}" y="${staffY + 7}" text-anchor="middle" font-size="20" font-weight="900" fill="${palette.mutedText}">𝄾</text>`;
-            } else if (st === 3) {
-                const prevX = idx > 0 ? noteCoords[idx - 1].cx : cx - 18;
-                const midTieX = (prevX + cx) / 2;
-                html += `<path d="M ${prevX + 3} ${staffY + 8} Q ${midTieX} ${staffY + 21} ${cx - 3} ${staffY + 8}" fill="none" stroke="#8b5cf6" stroke-width="2.2" stroke-linecap="round" />`;
-                html += `<circle id="svg-note-${trackKey}-${bIdx}-${noteG}" cx="${cx}" cy="${staffY}" r="4.5" fill="#8b5cf6" opacity="0.8" />`;
-            } else {
-                const fill = st === 2 ? accentColor : palette.noteColor;
-                const rx = totalNotes >= 8 ? 5.8 : 7;
-                const ry = totalNotes >= 8 ? 4.4 : 5.2;
-                html += `<line x1="${cx + rx - 1}" y1="${staffY}" x2="${cx + rx - 1}" y2="${yOffset + 56}" stroke="${fill}" stroke-width="1.8" />`;
-                html += `<ellipse id="svg-note-${trackKey}-${bIdx}-${noteG}" cx="${cx}" cy="${staffY}" rx="${rx}" ry="${ry}" transform="rotate(-18 ${cx} ${staffY})" fill="${fill}" />`;
-                if (st === 2) {
-                    html += `<text x="${cx}" y="${staffY + 24}" text-anchor="middle" font-size="13" font-weight="900" fill="${accentColor}">&gt;</text>`;
+        // Dibujar figuras tradicionales consolidadas, silencios tradicionales, puntillos, ligaduras reales y sílabas Solkattu
+        visualEvents.forEach((ev) => {
+            const { cx, gIdx: noteG } = ev;
+            if (ev.type === 'rest') {
+                const restGlyph = ev.beams === 0 ? '𝄽' : ev.beams === 1 ? '𝄾' : ev.beams === 2 ? '𝄿' : '𝅀';
+                html += `<text id="svg-note-${trackKey}-${bIdx}-${noteG}" x="${cx}" y="${staffY + 7}" text-anchor="middle" font-size="${ev.beams === 0 ? 24 : 21}" font-weight="900" fill="${palette.mutedText}" style="pointer-events:none;">${restGlyph}</text>`;
+                for (let d = 0; d < ev.dots; d++) {
+                    html += `<circle cx="${cx + 10 + d * 5}" cy="${staffY - 4}" r="2.0" fill="${palette.mutedText}" style="pointer-events:none;" />`;
                 }
+                return;
             }
-            html += `</g>`;
 
-            if (sol && sol.text) {
-                const isPhraseAccent = st === 2;
-                const txtColor = isPhraseAccent ? accentColor : palette.mutedText;
-                html += `<text id="svg-konnakol-${trackKey}-${bIdx}-${noteG}" class="interactive-text"
-                    data-track="${trackKey}" data-phrase-b="${sol.phraseStartB}" data-phrase-g="${sol.phraseStartG}" data-phrase-len="${sol.phraseLen}"
-                    x="${cx}" y="${yOffset + 146}" text-anchor="middle" font-size="${fontSizeSol}" font-weight="${isPhraseAccent ? '800' : '600'}" fill="${txtColor}">${sol.text}</text>`;
+            const fill = ev.state === 2 ? accentColor : palette.noteColor;
+
+            // Arco de ligadura real (solo para duraciones no representables con puntillo, p. ej. 5 = 4+1)
+            if (ev.tiedFromPrev && ev.prevCx !== null) {
+                const midTieX = (ev.prevCx + cx) / 2;
+                html += `<path d="M ${ev.prevCx + 4} ${staffY + 8} Q ${midTieX} ${staffY + 21} ${cx - 4} ${staffY + 8}" fill="none" stroke="${palette.noteColor}" stroke-width="1.8" stroke-linecap="round" />`;
+            }
+
+            // Plica y cabeza de nota (blanca hueca si ev.hollow, negra rellena en caso contrario)
+            html += `<line x1="${cx + stemOff}" y1="${staffY}" x2="${cx + stemOff}" y2="${beamTopY}" stroke="${fill}" stroke-width="1.9" style="pointer-events:none;" />`;
+            if (ev.hollow) {
+                const hollowBg = state.isDarkMode ? '#0f172a' : '#ffffff';
+                html += `<ellipse id="svg-note-${trackKey}-${bIdx}-${noteG}" cx="${cx}" cy="${staffY}" rx="${rx + 0.8}" ry="${ry + 0.5}" transform="rotate(-18 ${cx} ${staffY})" fill="${hollowBg}" stroke="${fill}" stroke-width="2.4" style="pointer-events:none;" />`;
+            } else {
+                html += `<ellipse id="svg-note-${trackKey}-${bIdx}-${noteG}" cx="${cx}" cy="${staffY}" rx="${rx}" ry="${ry}" transform="rotate(-18 ${cx} ${staffY})" fill="${fill}" style="pointer-events:none;" />`;
+            }
+
+            // Puntillo(s) de prolongación tradicionales (negra con punto, corchea con punto, doble puntillo...)
+            for (let d = 0; d < ev.dots; d++) {
+                html += `<circle cx="${cx + rx + 5.5 + d * 5.2}" cy="${staffY - 4.5}" r="2.1" fill="${fill}" style="pointer-events:none;" />`;
+            }
+
+            // Signo de acento (>)
+            if (ev.state === 2) {
+                html += `<text x="${cx}" y="${staffY + 24}" text-anchor="middle" font-size="13" font-weight="900" fill="${accentColor}" style="pointer-events:none;">&gt;</text>`;
+            }
+
+            // Sílaba Solkattu bajo el ataque principal
+            if (ev.isMainAttack) {
+                const sol = solkattuMap.get(`${bIdx}-${noteG}`);
+                if (sol && sol.text && sol.text !== '—') {
+                    const isPhraseAccent = ev.state === 2;
+                    const txtColor = isPhraseAccent ? accentColor : palette.mutedText;
+                    html += `<text id="svg-konnakol-${trackKey}-${bIdx}-${noteG}" class="interactive-text"
+                        data-track="${trackKey}" data-phrase-b="${sol.phraseStartB}" data-phrase-g="${sol.phraseStartG}" data-phrase-len="${sol.phraseLen}"
+                        x="${cx}" y="${yOffset + 146}" text-anchor="middle" font-size="${fontSizeSol}" font-weight="${isPhraseAccent ? '800' : '600'}" fill="${txtColor}">${sol.text}</text>`;
+                }
             }
         });
 
+        html += `</g>`;
         return html;
     }
 
@@ -2170,7 +2814,8 @@
             mutedText: dark ? '#94a3b8' : '#64748b'
         };
 
-        const SVG_W = 1000;
+        const beatsPerRow = getBeatsPerRow();
+        const SVG_W = beatsPerRow === 2 ? 620 : 1000;
         const PAD_LEFT = 66;
         const PAD_RIGHT = 40;
         const USABLE_W = SVG_W - PAD_LEFT - PAD_RIGHT;
@@ -2247,37 +2892,54 @@
             html += `<line x1="${barEndXB - 7}" y1="${ROW_H + 26}" x2="${barEndXB - 7}" y2="${totalHeight - 16}" stroke="${palette.staffColor}" stroke-width="2" />`;
             html += `<line x1="${barEndXB}" y1="${ROW_H + 26}" x2="${barEndXB}" y2="${totalHeight - 16}" stroke="${palette.noteColor}" stroke-width="4.5" />`;
         } else if (showDual) {
-            // VISTA DUAL SINCRONIZADA EN SISTEMAS VERTICALES DE 4 TIEMPOS
+            // VISTA DUAL SINCRONIZADA EN SISTEMAS VERTICALES
             const numBeats = state.tracks.A.length;
-            const totalRows = Math.ceil(numBeats / BEATS_PER_ROW);
+            const totalRows = Math.ceil(numBeats / beatsPerRow);
             const DUAL_H = ROW_H * 2 + 24;
             totalHeight = totalRows * DUAL_H + 8;
 
             for (let r = 0; r < totalRows; r++) {
-                const startB = r * BEATS_PER_ROW;
-                const endB = Math.min(numBeats, startB + BEATS_PER_ROW);
+                const startB = r * beatsPerRow;
+                const endB = Math.min(numBeats, startB + beatsPerRow);
                 const rowY = r * DUAL_H + 4;
-                const slots = numBeats < BEATS_PER_ROW ? numBeats : BEATS_PER_ROW;
+                const slots = numBeats < beatsPerRow ? numBeats : beatsPerRow;
                 const bw = USABLE_W / slots;
                 const contentRight = PAD_LEFT + (endB - startB) * bw;
                 const barEndX = contentRight + (r === totalRows - 1 ? 24 : 8);
 
+                const unitMeta = getCurrentBeatUnitMeta();
+                const bDualLabel = state.partitionMode
+                    ? `PISTA B · UNIDAD DE TIEMPO: ${unitMeta.name.toUpperCase()}`
+                    : 'PISTA B';
                 html += `<line x1="12" y1="${rowY + 18}" x2="12" y2="${rowY + DUAL_H - 22}" stroke="#64748b" stroke-width="3" stroke-linecap="round" />`;
                 html += `<text x="20" y="${rowY + 13}" font-size="9" font-weight="800" fill="#3b82f6">PISTA A</text>`;
-                html += `<text x="20" y="${rowY + ROW_H + 19}" font-size="9" font-weight="800" fill="#10b981">PISTA B</text>`;
+                html += `<text x="20" y="${rowY + ROW_H + 19}" font-size="9" font-weight="800" fill="#10b981">${bDualLabel}</text>`;
 
                 html += `<line x1="${r === 0 ? 16 : PAD_LEFT}" y1="${rowY + 10 + 94}" x2="${barEndX}" y2="${rowY + 10 + 94}" stroke="${palette.staffColor}" stroke-width="2" />`;
                 html += `<line x1="${r === 0 ? 16 : PAD_LEFT}" y1="${rowY + ROW_H + 16 + 94}" x2="${barEndX}" y2="${rowY + ROW_H + 16 + 94}" stroke="${palette.staffColor}" stroke-width="2" />`;
 
                 if (r === 0) {
-                    html += drawTimeSignature(sigX, rowY + 10 + 94, sigNumA, sigDenA, palette.noteColor, true);
-                    html += drawTimeSignature(sigX, rowY + ROW_H + 16 + 94, sigNumB, sigDenB, '#10b981', true);
+                    const hidePartitionSig = state.partitionMode && !state.partitionMeterBeats;
+                    if (hidePartitionSig) {
+                        html += `<rect x="${sigX - 7}" y="${rowY + 10 + 80}" width="4.5" height="28" rx="1" fill="${palette.noteColor}" />`;
+                        html += `<rect x="${sigX + 2.5}" y="${rowY + 10 + 80}" width="4.5" height="28" rx="1" fill="${palette.noteColor}" />`;
+                        html += `<rect x="${sigX - 7}" y="${rowY + ROW_H + 16 + 80}" width="4.5" height="28" rx="1" fill="#10b981" />`;
+                        html += `<rect x="${sigX + 2.5}" y="${rowY + ROW_H + 16 + 80}" width="4.5" height="28" rx="1" fill="#10b981" />`;
+                    } else {
+                        html += drawTimeSignature(sigX, rowY + 10 + 94, sigNumA, sigDenA, palette.noteColor, true);
+                        html += drawTimeSignature(sigX, rowY + ROW_H + 16 + 94, sigNumB, sigDenB, '#10b981', true);
+                    }
                 }
 
                 for (let bIdx = startB; bIdx < endB; bIdx++) {
                     const bx = PAD_LEFT + (bIdx - startB) * bw;
                     if (bIdx > startB) {
-                        html += `<line x1="${bx}" y1="${rowY + 20}" x2="${bx}" y2="${rowY + DUAL_H - 18}" stroke="${palette.staffColor}" stroke-width="1" stroke-dasharray="4 4" />`;
+                        const isSolidBarline = state.partitionMode && state.partitionMeterBeats && (bIdx % state.partitionMeterBeats === 0);
+                        if (isSolidBarline) {
+                            html += `<line x1="${bx}" y1="${rowY + 20}" x2="${bx}" y2="${rowY + DUAL_H - 18}" stroke="${palette.noteColor}" stroke-width="2.2" />`;
+                        } else {
+                            html += `<line x1="${bx}" y1="${rowY + 20}" x2="${bx}" y2="${rowY + DUAL_H - 18}" stroke="${palette.staffColor}" stroke-width="1" stroke-dasharray="4 4" />`;
+                        }
                     }
                     html += drawBeatInRect(state.tracks.A[bIdx], bIdx, 'A', bx, rowY + 10, bw, cachedSolkattuA, palette, r, totalRows, true);
                     html += drawBeatInRect(state.tracks.B[bIdx], bIdx, 'B', bx, rowY + ROW_H + 16, bw, cachedSolkattuB, palette, r, totalRows, true);
@@ -2291,7 +2953,8 @@
                     html += `<line x1="${barEndX - 7}" y1="${rowY + 20}" x2="${barEndX - 7}" y2="${rowY + DUAL_H - 18}" stroke="${palette.staffColor}" stroke-width="2" />`;
                     html += `<line x1="${barEndX}" y1="${rowY + 20}" x2="${barEndX}" y2="${rowY + DUAL_H - 18}" stroke="${palette.noteColor}" stroke-width="4.5" />`;
                 } else {
-                    html += `<line x1="${barEndX}" y1="${rowY + 20}" x2="${barEndX}" y2="${rowY + DUAL_H - 18}" stroke="${palette.staffColor}" stroke-width="2" />`;
+                    const endsMeasure = state.partitionMode && state.partitionMeterBeats && (endB % state.partitionMeterBeats === 0);
+                    html += `<line x1="${barEndX}" y1="${rowY + 20}" x2="${barEndX}" y2="${rowY + DUAL_H - 18}" stroke="${endsMeasure ? palette.noteColor : palette.staffColor}" stroke-width="${endsMeasure ? 2.4 : 1.6}" />`;
                 }
             }
         } else {
@@ -2300,17 +2963,17 @@
             const trackData = state.tracks[trackKey];
             const solMap = trackKey === 'B' ? cachedSolkattuB : cachedSolkattuA;
             const numBeats = trackData.length;
-            const totalRows = Math.ceil(numBeats / BEATS_PER_ROW);
+            const totalRows = Math.ceil(numBeats / beatsPerRow);
             totalHeight = totalRows * ROW_H + 10;
 
             const curNum = trackKey === 'B' ? sigNumB : sigNumA;
             const curDen = trackKey === 'B' ? sigDenB : sigDenA;
 
             for (let r = 0; r < totalRows; r++) {
-                const startB = r * BEATS_PER_ROW;
-                const endB = Math.min(numBeats, startB + BEATS_PER_ROW);
+                const startB = r * beatsPerRow;
+                const endB = Math.min(numBeats, startB + beatsPerRow);
                 const countInRow = endB - startB;
-                const slots = numBeats < BEATS_PER_ROW ? numBeats : BEATS_PER_ROW;
+                const slots = numBeats < beatsPerRow ? numBeats : beatsPerRow;
                 const bw = USABLE_W / slots;
                 const rowY = r * ROW_H + 4;
                 const contentRight = PAD_LEFT + countInRow * bw;
@@ -2327,14 +2990,26 @@
                 if (r === 0) {
                     const isPolyTrackB = trackKey === 'B' && state.trackBMode === 'poly';
                     const polyBpm = getPolyrhythmBpmInfo();
-                    html += `<line x1="16" y1="${rowY + 64}" x2="16" y2="${rowY + 124}" stroke="${palette.noteColor}" stroke-width="2.5" />`;
-                    html += drawTimeSignature(sigX, rowY + 94, curNum, curDen, isPolyTrackB ? '#10b981' : palette.noteColor, !isPolyTrackB, isPolyTrackB ? `${polyBpm.b}:${polyBpm.a}` : null);
+                    const hidePartitionSig = state.partitionMode && !state.partitionMeterBeats && trackKey === 'A';
+                    if (hidePartitionSig) {
+                        // Clave neutra de percusión (sin fraccionario de compás, igual que la hoja de particiones)
+                        html += `<rect x="${sigX - 7}" y="${rowY + 80}" width="4.5" height="28" rx="1" fill="${palette.noteColor}" />`;
+                        html += `<rect x="${sigX + 2.5}" y="${rowY + 80}" width="4.5" height="28" rx="1" fill="${palette.noteColor}" />`;
+                    } else {
+                        html += `<line x1="16" y1="${rowY + 64}" x2="16" y2="${rowY + 124}" stroke="${palette.noteColor}" stroke-width="2.5" />`;
+                        html += drawTimeSignature(sigX, rowY + 94, curNum, curDen, isPolyTrackB ? '#10b981' : palette.noteColor, !isPolyTrackB, isPolyTrackB ? `${polyBpm.b}:${polyBpm.a}` : null);
+                    }
                 }
 
                 for (let bIdx = startB; bIdx < endB; bIdx++) {
                     const bx = PAD_LEFT + (bIdx - startB) * bw;
                     if (bIdx > startB) {
-                        html += `<line x1="${bx}" y1="${rowY + 22}" x2="${bx}" y2="${rowY + 148}" stroke="${palette.staffColor}" stroke-width="1" stroke-dasharray="4 4" />`;
+                        const isSolidBarline = state.partitionMode && state.partitionMeterBeats && (bIdx % state.partitionMeterBeats === 0);
+                        if (isSolidBarline) {
+                            html += `<line x1="${bx}" y1="${rowY + 62}" x2="${bx}" y2="${rowY + 126}" stroke="${palette.noteColor}" stroke-width="2.2" />`;
+                        } else {
+                            html += `<line x1="${bx}" y1="${rowY + 22}" x2="${bx}" y2="${rowY + 148}" stroke="${palette.staffColor}" stroke-width="1" stroke-dasharray="4 4" />`;
+                        }
                     }
                     html += drawBeatInRect(trackData[bIdx], bIdx, trackKey, bx, rowY, bw, solMap, palette, r, totalRows, true);
                 }
@@ -2345,7 +3020,8 @@
                     html += `<line x1="${barEndX - 8}" y1="${rowY + 64}" x2="${barEndX - 8}" y2="${rowY + 124}" stroke="${palette.staffColor}" stroke-width="2" />`;
                     html += `<line x1="${barEndX}" y1="${rowY + 64}" x2="${barEndX}" y2="${rowY + 124}" stroke="${palette.noteColor}" stroke-width="4.5" />`;
                 } else {
-                    html += `<line x1="${barEndX}" y1="${rowY + 64}" x2="${barEndX}" y2="${rowY + 124}" stroke="${palette.staffColor}" stroke-width="2" />`;
+                    const endsMeasure = state.partitionMode && state.partitionMeterBeats && (endB % state.partitionMeterBeats === 0);
+                    html += `<line x1="${barEndX}" y1="${rowY + 64}" x2="${barEndX}" y2="${rowY + 124}" stroke="${endsMeasure ? palette.noteColor : palette.staffColor}" stroke-width="${endsMeasure ? 2.4 : 1.6}" />`;
                 }
             }
         }
@@ -2709,9 +3385,29 @@
         dom.volASlider.value = state.volA;
         dom.volBSlider.value = state.volB;
         dom.volPulseSlider.value = state.volPulse;
+        if (dom.panASlider) dom.panASlider.value = state.panA;
+        if (dom.panBSlider) dom.panBSlider.value = state.panB;
         dom.selectTimbre.value = state.soundTimbre;
         dom.toggleSolkattuVoice.checked = state.solkattuVoiceOn;
         dom.togglePitchDiff.checked = state.pitchDiff;
+        if (dom.toggleDrone) dom.toggleDrone.checked = state.droneOn;
+        if (dom.droneConfig) dom.droneConfig.classList.toggle('hidden', !state.droneOn);
+        if (dom.selectDroneNote) dom.selectDroneNote.value = state.droneNote;
+        if (dom.droneVolSlider) dom.droneVolSlider.value = state.droneVol;
+
+        if (dom.selectCountIn) dom.selectCountIn.value = String(state.countInBars);
+        if (dom.swingSlider) dom.swingSlider.value = state.swingPercent;
+        if (dom.swingVal) dom.swingVal.textContent = `${state.swingPercent}%`;
+        if (dom.toggleLoopAB) dom.toggleLoopAB.checked = state.loopEnabled;
+        if (dom.loopABConfig) dom.loopABConfig.classList.toggle('hidden', !state.loopEnabled);
+        if (dom.loopStartInput) {
+            dom.loopStartInput.max = state.beatsPerBar;
+            dom.loopStartInput.value = clamp(state.loopStartBeat, 1, state.beatsPerBar);
+        }
+        if (dom.loopEndInput) {
+            dom.loopEndInput.max = state.beatsPerBar;
+            dom.loopEndInput.value = clamp(state.loopEndBeat, 1, state.beatsPerBar);
+        }
 
         dom.toggleFlash.checked = state.flashOn;
         dom.toggleVibrate.checked = state.vibrateOn;
@@ -2824,6 +3520,8 @@
         state.selectedMeter = 'custom';
         state.timeSigNum = lesson.beatsPerBar;
         state.timeSigDen = 4;
+        state.partitionMode = false;
+        state.partitionMeterBeats = null;
         state.currentBPM = lesson.bpm;
         state.trackBEnabled = lesson.trackBEnabled;
         state.trackBMode = lesson.trackBMode;
@@ -2864,7 +3562,81 @@
         startMetronome();
     }
 
+    function renderPartitionsExplorer() {
+        if (!dom.partDivSelect || !dom.partSetsRow) return;
+        const n = parseInt(dom.partDivSelect.value, 10) || 4;
+        const all = getAllPartitions(n);
+        const total = all.length;
+        const pageSize = 16;
+        const numSets = Math.ceil(total / pageSize);
+
+        let html = '';
+        for (let s = 0; s < numSets; s++) {
+            const start = s * pageSize + 1;
+            const end = Math.min(total, (s + 1) * pageSize);
+            const label = numSets === 1 ? `Cargar todas (${total})` : `Set ${s + 1} (${start}–${end})`;
+            html += `<button type="button" class="btn-primary load-part-set" data-div="${n}" data-set="${s}">${label}</button>`;
+        }
+        dom.partSetsRow.innerHTML = html;
+    }
+
+    function loadPartitionSet(n, setIdx, randomMode = false) {
+        if (isPlaying) stopMetronome();
+        activeRoutine = null;
+        const all = getAllPartitions(n);
+        let slice = [];
+        let title = '';
+
+        if (randomMode) {
+            const count = Math.min(8, all.length);
+            const pool = [...all];
+            for (let i = 0; i < count; i++) {
+                const idx = Math.floor(Math.random() * pool.length);
+                slice.push(pool.splice(idx, 1)[0]);
+            }
+            title = `Particiones Aleatorias en ${n} (${count} células)`;
+        } else {
+            const start = setIdx * 16;
+            slice = all.slice(start, start + 16);
+            title =
+                all.length <= 16
+                    ? `Todas las Particiones en ${n} (${all.length} de ${all.length})`
+                    : `Particiones en ${n} — Set ${setIdx + 1} (${start + 1}–${start + slice.length} de ${all.length})`;
+        }
+
+        state.beatsPerBar = slice.length;
+        state.selectedMeter = 'custom';
+        state.timeSigNum = slice.length;
+        state.timeSigDen = 4;
+        state.partitionMode = true;
+        state.partitionMeterBeats = null;
+        state.currentBPM = n >= 7 ? 42 : n >= 5 ? 50 : 60;
+        state.trackBEnabled = true;
+        state.trackBMode = 'sync';
+        state.dualView = true;
+        state.activeTrack = 'A';
+        state.selectedBeatIndex = 0;
+        state.tracks.A = slice.map((groups) => partitionToBeat(n, groups));
+        state.tracks.B = buildBeatUnitTrack(slice.length, null);
+
+        const summary = slice.slice(0, 8).map((g) => g.join('+')).join(' | ') + (slice.length > 8 ? ' ...' : '');
+        dynamicLesson = {
+            id: '__random__',
+            levelLabel: `Entrenamiento Básico · Particiones en ${n}`,
+            title,
+            source: `2^(${n}-1) = ${all.length} combinaciones posibles`,
+            desc: `Agrupaciones en división de ${n} escritas en notación musical tradicional con puntillos: ${summary}`,
+            method: `1) Mantén la rejilla mental de ${n} matras constante mientras lees cada figura tradicional (corchea con punto, negra con punto, etc.). 2) Practica con el cursor activo en Vilamba/Madhya Laya.`
+        };
+        state.activeLessonId = '__random__';
+
+        syncAllUI();
+        saveState();
+        closeAllModals();
+    }
+
     function renderCurriculumModal() {
+        renderPartitionsExplorer();
         const totalCount = TRAINING_CURRICULUM.length;
         const masteredCount = TRAINING_CURRICULUM.filter((l) => progress.mastered[l.id]).length;
         const pct = Math.round((masteredCount / totalCount) * 100);
@@ -3088,6 +3860,8 @@
         state.selectedMeter = 'custom';
         state.timeSigNum = state.beatsPerBar;
         state.timeSigDen = 4;
+        state.partitionMode = false;
+        state.partitionMeterBeats = null;
         state.currentBPM = bpm;
         state.trackBEnabled = trackBEnabled;
         state.trackBMode = trackBMode;
@@ -3144,6 +3918,572 @@
             .replace(/"/g, '&quot;');
     }
 
+    // =========================================================================
+    // 12B. EVALUADOR DE PRECISIÓN (PAD + MIC), EXPORTAR MIDI Y COMPARTIR URL
+    // =========================================================================
+    function evaluatePrecisionHit() {
+        if (!isPlaying || !audioCtx || scheduledHitTimes.length === 0) {
+            if (dom.precisionMs) dom.precisionMs.textContent = 'Inicia el metrónomo para medir tu precisión';
+            return;
+        }
+        const now = audioCtx.currentTime;
+        let closestDelta = Infinity;
+        for (let i = 0; i < scheduledHitTimes.length; i++) {
+            const d = now - scheduledHitTimes[i];
+            if (Math.abs(d) < Math.abs(closestDelta)) closestDelta = d;
+        }
+        const ms = Math.round(closestDelta * 1000);
+        if (Math.abs(ms) > 260) return;
+
+        precisionHits++;
+        const isExact = Math.abs(ms) <= 28;
+        if (isExact) precisionExact++;
+        const acc = Math.round((precisionExact / precisionHits) * 100);
+
+        const clampedPct = clamp(50 + (ms / 100) * 50, 4, 96);
+        if (dom.precisionNeedle) {
+            dom.precisionNeedle.style.left = `${clampedPct}%`;
+            dom.precisionNeedle.style.backgroundColor = isExact ? '#10b981' : '#ef4444';
+        }
+        if (dom.precisionMs) {
+            if (isExact) dom.precisionMs.textContent = `✓ EXACTO (${ms >= 0 ? '+' : ''}${ms} ms)`;
+            else if (ms < 0) dom.precisionMs.textContent = `← ADELANTADO (${ms} ms)`;
+            else dom.precisionMs.textContent = `→ ATRASADO (+${ms} ms)`;
+        }
+        if (dom.precisionAcc) dom.precisionAcc.textContent = `${acc}% (${precisionHits})`;
+    }
+
+    async function toggleMicEvaluator() {
+        if (micStream) {
+            micStream.getTracks().forEach((t) => t.stop());
+            micStream = null;
+            if (micRafId) cancelAnimationFrame(micRafId);
+            micRafId = null;
+            if (dom.btnPrecisionMic) {
+                dom.btnPrecisionMic.classList.remove('is-on');
+                dom.btnPrecisionMic.textContent = '🎤 Mic';
+            }
+            return;
+        }
+        try {
+            initAudio();
+            micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const src = audioCtx.createMediaStreamSource(micStream);
+            micAnalyser = audioCtx.createAnalyser();
+            micAnalyser.fftSize = 512;
+            src.connect(micAnalyser);
+            const buf = new Uint8Array(micAnalyser.fftSize);
+            if (dom.btnPrecisionMic) {
+                dom.btnPrecisionMic.classList.add('is-on');
+                dom.btnPrecisionMic.textContent = '⏹ Mic ON';
+            }
+            const detect = () => {
+                if (!micStream) return;
+                micAnalyser.getByteTimeDomainData(buf);
+                let peak = 0;
+                for (let i = 0; i < buf.length; i++) {
+                    const v = Math.abs(buf[i] - 128) / 128;
+                    if (v > peak) peak = v;
+                }
+                const now = performance.now();
+                if (peak > 0.28 && now - lastMicOnsetTime > 120) {
+                    lastMicOnsetTime = now;
+                    evaluatePrecisionHit();
+                }
+                micRafId = requestAnimationFrame(detect);
+            };
+            detect();
+        } catch {
+            alert('No se pudo acceder al micrófono. Verifica los permisos del navegador.');
+        }
+    }
+
+    function encodeVarLen(val) {
+        let buffer = val & 0x7f;
+        const out = [];
+        while ((val >>= 7)) {
+            buffer <<= 8;
+            buffer |= (val & 0x7f) | 0x80;
+        }
+        while (true) {
+            out.push(buffer & 0xff);
+            if (buffer & 0x80) buffer >>= 8;
+            else break;
+        }
+        return out;
+    }
+
+    function exportCurrentToMidi() {
+        const PPQ = 480;
+        const events = [];
+        const numBars = 4;
+
+        // Tempo meta event
+        const mpqn = Math.round(60000000 / state.currentBPM);
+        events.push({ tick: 0, bytes: [0xff, 0x51, 0x03, (mpqn >> 16) & 0xff, (mpqn >> 8) & 0xff, mpqn & 0xff] });
+
+        const barTicks = state.beatsPerBar * PPQ;
+        for (let bar = 0; bar < numBars; bar++) {
+            const barStart = bar * barTicks;
+            // Track A notes (Channel 10 = 0x99 / 0x89; 76 Hi Woodblock, 77 Low Woodblock)
+            state.tracks.A.forEach((beat, bIdx) => {
+                const beatStart = barStart + bIdx * PPQ;
+                const baseTicks = PPQ / beat.base;
+                let g = 0;
+                for (let b = 0; b < beat.base; b++) {
+                    const sub = beat.subDivs[b];
+                    const subTicks = baseTicks / sub;
+                    for (let s = 0; s < sub; s++) {
+                        const st = beat.states[g++];
+                        if (st === 1 || st === 2) {
+                            const t = Math.round(beatStart + b * baseTicks + s * subTicks);
+                            const note = st === 2 ? 76 : 77;
+                            const vel = st === 2 ? 115 : 80;
+                            events.push({ tick: t, bytes: [0x99, note, vel] });
+                            events.push({ tick: t + Math.max(20, Math.round(subTicks * 0.5)), bytes: [0x89, note, 0] });
+                        }
+                    }
+                }
+            });
+
+            // Track B notes if enabled (75 Claves)
+            if (state.trackBEnabled) {
+                const bBeats = state.trackBMode === 'poly' ? state.trackBBeats : state.beatsPerBar;
+                const bStep = state.trackBMode === 'poly' ? barTicks / bBeats : PPQ;
+                for (let bIdx = 0; bIdx < bBeats; bIdx++) {
+                    const beat = state.tracks.B[bIdx % state.tracks.B.length];
+                    if (!beat) continue;
+                    const beatStart = barStart + bIdx * bStep;
+                    const baseTicks = bStep / beat.base;
+                    let g = 0;
+                    for (let b = 0; b < beat.base; b++) {
+                        const sub = beat.subDivs[b];
+                        const subTicks = baseTicks / sub;
+                        for (let s = 0; s < sub; s++) {
+                            const st = beat.states[g++];
+                            if (st === 1 || st === 2) {
+                                const t = Math.round(beatStart + b * baseTicks + s * subTicks);
+                                events.push({ tick: t, bytes: [0x99, 75, st === 2 ? 105 : 72] });
+                                events.push({ tick: t + Math.max(20, Math.round(subTicks * 0.5)), bytes: [0x89, 75, 0] });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        events.sort((a, b) => a.tick - b.tick);
+        const trackBytes = [];
+        let lastTick = 0;
+        events.forEach((ev) => {
+            const delta = Math.max(0, ev.tick - lastTick);
+            lastTick = ev.tick;
+            trackBytes.push(...encodeVarLen(delta), ...ev.bytes);
+        });
+        trackBytes.push(0x00, 0xff, 0x2f, 0x00); // End of track
+
+        const len = trackBytes.length;
+        const header = [
+            0x4d, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06,
+            0x00, 0x00, 0x00, 0x01, (PPQ >> 8) & 0xff, PPQ & 0xff,
+            0x4d, 0x54, 0x72, 0x6b,
+            (len >> 24) & 0xff, (len >> 16) & 0xff, (len >> 8) & 0xff, len & 0xff
+        ];
+
+        const blob = new Blob([new Uint8Array([...header, ...trackBytes])], { type: 'audio/midi' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `metronomo_pro_${state.currentBPM}bpm.mid`;
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    function sharePatternUrl() {
+        try {
+            const payload = {
+                beatsPerBar: state.beatsPerBar,
+                currentBPM: state.currentBPM,
+                selectedMeter: state.selectedMeter,
+                timeSigNum: state.timeSigNum,
+                timeSigDen: state.timeSigDen,
+                trackBEnabled: state.trackBEnabled,
+                trackBMode: state.trackBMode,
+                trackBBeats: state.trackBBeats,
+                dualView: state.dualView,
+                partitionMode: state.partitionMode,
+                partitionMeterBeats: state.partitionMeterBeats,
+                tracks: state.tracks
+            };
+            const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+            const fullUrl = `${location.origin}${location.pathname}#p=${encodeURIComponent(b64)}`;
+            history.replaceState(null, '', `#p=${encodeURIComponent(b64)}`);
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(fullUrl).then(() => {
+                    dom.btnShareUrl.textContent = '¡Enlace copiado!';
+                    setTimeout(() => (dom.btnShareUrl.textContent = 'Compartir'), 1600);
+                });
+            } else {
+                prompt('Copia este enlace para compartir el ejercicio:', fullUrl);
+            }
+        } catch {
+            alert('No se pudo generar el enlace compartido.');
+        }
+    }
+
+    // =========================================================================
+    // 12C. DESCARGA DIRECTA EN PDF REAL (100% CLIENTE / GITHUB PAGES / OFFLINE)
+    // =========================================================================
+    function buildPdfFromJpeg(jpegBytes, imgW, imgH) {
+        // Página A4 horizontal o vertical según relación de aspecto de la partitura
+        const landscape = imgW > imgH * 1.15;
+        const pageW = landscape ? 842 : 595; // pt (A4)
+        const pageH = landscape ? 595 : 842;
+        const margin = 28;
+        const maxW = pageW - margin * 2;
+        const maxH = pageH - margin * 2;
+        const scale = Math.min(maxW / imgW, maxH / imgH);
+        const drawW = imgW * scale;
+        const drawH = imgH * scale;
+        const drawX = (pageW - drawW) / 2;
+        const drawY = pageH - margin - drawH;
+
+        const enc = new TextEncoder();
+        const chunks = [];
+        let offset = 0;
+        const offsets = [0];
+
+        const pushStr = (s) => {
+            const b = enc.encode(s);
+            chunks.push(b);
+            offset += b.length;
+        };
+        const pushBytes = (b) => {
+            chunks.push(b);
+            offset += b.length;
+        };
+
+        pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+
+        // Obj 1: Catalog
+        offsets.push(offset);
+        pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+        // Obj 2: Pages
+        offsets.push(offset);
+        pushStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+
+        // Obj 3: Page
+        offsets.push(offset);
+        pushStr(
+            `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`
+        );
+
+        // Obj 4: JPEG Image XObject
+        offsets.push(offset);
+        pushStr(
+            `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`
+        );
+        pushBytes(jpegBytes);
+        pushStr('\nendstream\nendobj\n');
+
+        // Obj 5: Content stream placing image
+        const contentStream = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${drawX.toFixed(2)} ${drawY.toFixed(2)} cm\n/Im0 Do\nQ\n`;
+        const contentBytes = enc.encode(contentStream);
+        offsets.push(offset);
+        pushStr(`5 0 obj\n<< /Length ${contentBytes.length} >>\nstream\n`);
+        pushBytes(contentBytes);
+        pushStr('endstream\nendobj\n');
+
+        // Cross-reference table
+        const xrefPos = offset;
+        pushStr(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`);
+        for (let i = 1; i < offsets.length; i++) {
+            pushStr(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+        }
+        pushStr(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
+
+        return new Blob(chunks, { type: 'application/pdf' });
+    }
+
+    function exportDirectPdf() {
+        const prevBtnText = dom.btnPrint.textContent;
+        dom.btnPrint.textContent = 'Generando...';
+
+        // Re-render temporal en modo claro para hoja limpia blanco/negro si estaba en modo oscuro
+        const wasDark = state.isDarkMode;
+        if (wasDark) {
+            state.isDarkMode = false;
+            renderNotationSVG();
+        }
+
+        const svgEl = dom.notationSvg;
+        const vb = svgEl.viewBox.baseVal;
+        const svgW = vb && vb.width ? vb.width : 1000;
+        const svgH = vb && vb.height ? vb.height : 180;
+
+        const clone = svgEl.cloneNode(true);
+        clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        clone.setAttribute('width', String(svgW));
+        clone.setAttribute('height', String(svgH));
+        clone.setAttribute('font-family', 'system-ui, -apple-system, Segoe UI, Arial, sans-serif');
+        // Eliminar cursores, recuadros de selección y hitboxes (que sin CSS externo SVG pinta en negro)
+        clone.querySelectorAll('.svg-playhead, .beat-hitbox, .interactive-note').forEach((el) => el.remove());
+        // Insertar fondo blanco explícito dentro del SVG
+        const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        bgRect.setAttribute('x', '0');
+        bgRect.setAttribute('y', '0');
+        bgRect.setAttribute('width', String(svgW));
+        bgRect.setAttribute('height', String(svgH));
+        bgRect.setAttribute('fill', '#ffffff');
+        clone.insertBefore(bgRect, clone.firstChild);
+
+        const svgStr = new XMLSerializer().serializeToString(clone);
+        const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+        const svgUrl = URL.createObjectURL(svgBlob);
+
+        if (wasDark) {
+            state.isDarkMode = true;
+            renderNotationSVG();
+        }
+
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const canvasW = 1600;
+                const scale = (canvasW - 96) / svgW;
+                const drawnSvgH = Math.round(svgH * scale);
+                const headerH = 148;
+                const footerH = 60;
+                const canvasH = Math.max(900, headerH + drawnSvgH + footerH + 40);
+
+                const canvas = document.createElement('canvas');
+                canvas.width = canvasW;
+                canvas.height = canvasH;
+                const ctx = canvas.getContext('2d');
+
+                // Fondo blanco nítido
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvasW, canvasH);
+
+                // Encabezado editorial
+                ctx.fillStyle = '#0f172a';
+                ctx.font = '900 38px system-ui, -apple-system, Segoe UI, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('METRÓNOMO PRO — Hoja de Estudio', canvasW / 2, 58);
+
+                const activeLesson =
+                    state.activeLessonId === '__random__'
+                        ? dynamicLesson
+                        : TRAINING_CURRICULUM.find((l) => l.id === state.activeLessonId);
+                const subTitle = activeLesson
+                    ? `${activeLesson.title}  ·  ${state.currentBPM} BPM (${getItalianTempoLabel(state.currentBPM)})`
+                    : `${state.currentBPM} BPM · ${getItalianTempoLabel(state.currentBPM)} · ${getLayaLabel(state.currentBPM)}`;
+
+                ctx.fillStyle = '#475569';
+                ctx.font = '600 22px system-ui, -apple-system, Segoe UI, sans-serif';
+                ctx.fillText(subTitle, canvasW / 2, 98);
+
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(48, 120);
+                ctx.lineTo(canvasW - 48, 120);
+                ctx.stroke();
+
+                // Partitura SVG a alta resolución
+                ctx.drawImage(img, 48, headerH, canvasW - 96, drawnSvgH);
+
+                // Pie de página con créditos
+                ctx.fillStyle = '#64748b';
+                ctx.font = '700 18px system-ui, -apple-system, Segoe UI, sans-serif';
+                ctx.fillText('Juan Miguel Ríos Redondo · METRÓNOMO PRO — Explora, construye y domina el ritmo.', canvasW / 2, canvasH - 28);
+
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
+                const binStr = atob(dataUrl.split(',')[1]);
+                const jpegBytes = new Uint8Array(binStr.length);
+                for (let i = 0; i < binStr.length; i++) jpegBytes[i] = binStr.charCodeAt(i);
+
+                const pdfBlob = buildPdfFromJpeg(jpegBytes, canvasW, canvasH);
+                const pdfUrl = URL.createObjectURL(pdfBlob);
+                const a = document.createElement('a');
+                a.href = pdfUrl;
+                a.download = `metronomo_pro_${state.currentBPM}bpm.pdf`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(pdfUrl), 1500);
+            } finally {
+                URL.revokeObjectURL(svgUrl);
+                dom.btnPrint.textContent = prevBtnText;
+            }
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(svgUrl);
+            dom.btnPrint.textContent = prevBtnText;
+            window.print();
+        };
+        img.src = svgUrl;
+    }
+
+    // =========================================================================
+    // 12D. NAVEGACIÓN MÓVIL POR PESTAÑAS + TUTORIAL INTERACTIVO (12 PASOS)
+    // =========================================================================
+    let currentMobileTab = 'tempo';
+
+    function setMobileTab(tabName) {
+        currentMobileTab = tabName;
+        if (dom.mobileNavTabs) {
+            dom.mobileNavTabs.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.mtab === tabName);
+            });
+        }
+        document.querySelectorAll('[data-mobile-group]').forEach((el) => {
+            const matches = el.dataset.mobileGroup === tabName;
+            el.classList.toggle('mobile-section-hidden', !matches);
+        });
+    }
+
+    const TOUR_STEPS = [
+        {
+            selector: null,
+            mobileTab: 'tempo',
+            title: 'Bienvenido a METRÓNOMO PRO',
+            desc: 'Este recorrido interactivo te mostrará paso a paso cómo aprovechar cada herramienta para explorar, construir y dominar el ritmo en celular, tablet o escritorio.',
+            tip: 'Puedes avanzar o retroceder libremente en cualquier momento.'
+        },
+        {
+            selector: '#monitor-section',
+            mobileTab: 'tempo',
+            title: 'Partitura Multi-Sistema, Fraccionario y Cursor',
+            desc: 'Aquí ves la partitura en sistemas de 4 tiempos por fila (2 en celular) con notación musical tradicional: puntillos, silencios consolidados, síncopas y sílabas Solkattu. Haz clic en cualquier nota para cambiar su estado o en el fraccionario para abreviar 4/4 (C) y 2/2.',
+            tip: 'El botón «Cursor: ON» activa la línea brillante y el desplazamiento vertical automático.'
+        },
+        {
+            selector: '.track-tabs',
+            mobileTab: 'tempo',
+            title: 'Pista A, Pista B y Vista Dual',
+            desc: 'Trabaja con dos capas rítmicas simultáneas: Pista A (principal) y Pista B (polimetría, polirritmia o unidad de tiempo). Al activar Pista B, el botón «Vista Dual» apila ambas partituras para ver su alineación exacta.',
+            tip: 'Atajos de teclado en escritorio: teclas A y B para alternar pistas.'
+        },
+        {
+            selector: '.monitor-actions',
+            mobileTab: 'tempo',
+            title: 'Exportar PDF Directo, MIDI y Compartir',
+            desc: 'Descarga la partitura directamente como archivo PDF listo para el atril, exporta un archivo MIDI (.mid) para MuseScore o tu DAW, o copia un enlace directo con tu ejercicio para compartirlo.',
+            tip: 'También puedes activar «Modo Foco» para ver círculos grandes de pulso.'
+        },
+        {
+            selector: '#card-tempo',
+            mobileTab: 'tempo',
+            title: 'Tempo (20–400 BPM), Italiano, Laya y Tap Tempo',
+            desc: 'Ajusta el pulso desde 20 hasta 400 BPM viendo al mismo tiempo el nombre tradicional en italiano (Largo, Andante, Allegro, Prestissimo...) y el rango Laya.',
+            tip: 'Usa «Tap Tempo» (o la tecla T) para marcar un tempo golpeando el pulso.'
+        },
+        {
+            selector: '#card-meter',
+            mobileTab: 'tempo',
+            title: 'Compases, Polimetría y Polirritmia a:b',
+            desc: 'Elige entre compases simples (2/4, 3/4, 4/4, 3/8, 2/2...), compuestos (6/8, 9/8, 12/8, 15/8) y de amalgama (5/8, 7/8, 8/8 Aksak...). Con Pista B activa puedes elegir Polimetría (calcula cuándo coincide el Tiempo 1) o Polirritmia a:b (calcula el BPM independiente de B).',
+            tip: 'En Modo Particiones, cambiar el compás distribuye todas las particiones sin borrarlas.'
+        },
+        {
+            selector: '#card-mixer',
+            mobileTab: 'audio',
+            title: 'Mezclador, Voz Solkattu, Paneo L/R y Dron',
+            desc: 'Controla el volumen de Pista A, Pista B y Pulso Tala, elige entre 6 timbres percusivos o la Voz Solkattu sintetizada, separa Pista A/B por izquierda/derecha con audífonos y activa el Dron armónico de referencia (Do a Si).',
+            tip: 'La Voz Solkattu funciona 100% offline y en GitHub Pages sin latencia.'
+        },
+        {
+            selector: '#card-trainers',
+            mobileTab: 'trainers',
+            title: 'Entrenadores Avanzados de Estudio',
+            desc: 'Activa Cuenta Previa (1 o 2 compases), Swing / Feel (50%–75%), Bucle de Sección A–B para repetir solo un pasaje, Entrenador de Silencios (compases mudos o aleatorios) y Acelerador Progresivo.',
+            tip: 'Combina Bucle A–B + Acelerador Progresivo para dominar pasajes difíciles.'
+        },
+        {
+            selector: '#card-precision',
+            mobileTab: 'tempo',
+            title: 'Evaluador de Precisión en Milisegundos',
+            desc: 'Mientras el metrónomo suena, golpea el Pad (o tecla P) o activa el Micrófono para medir en tiempo real si estás adelantado, exacto o atrasado en milisegundos, con porcentaje de precisión.',
+            tip: 'Ideal para entrenar el reloj interno tocando palmas o tu instrumento.'
+        },
+        {
+            selector: '#editor-section',
+            mobileTab: 'editor',
+            title: 'Editor de Tiempos, Bases Anidadas y Articulaciones',
+            desc: 'Selecciona cada tiempo, elige su base (Simple, Binaria, Ternaria, Cuaternaria), ajusta subdivisiones anidadas, copia/pega o aplica a todos, y cicla cada nota entre Acento (>), Normal (•), Ligadura (⌒) y Silencio (—).',
+            tip: 'Las notas ligadas y silencios consecutivos se escriben automáticamente con puntillos.'
+        },
+        {
+            selector: '#btn-training',
+            mobileTab: 'tempo',
+            title: 'Entrenamiento Básico (252 Particiones), Currículo y Aleatorio',
+            desc: 'Accede a las 252 particiones completas en 3, 4, 5, 6, 7 y 8 con unidad de tiempo automática en Pista B, 43 ejercicios progresivos con seguimiento de progreso y el Generador Aleatorio.',
+            tip: 'Marca los ejercicios como «Dominado» para llevar tu registro de avance.'
+        },
+        {
+            selector: '#btn-routines',
+            mobileTab: 'tempo',
+            title: 'Rutinas de Estudio y Presets JSON',
+            desc: 'Encadena varios ejercicios en «Rutinas» con cambio automático cada N compases, y guarda o exporta tus propios patrones en «Presets» para usarlos cuando quieras.',
+            tip: '¡Listo! Ya conoces todas las herramientas de METRÓNOMO PRO.'
+        }
+    ];
+
+    let tourIndex = -1;
+    let currentHighlightedEl = null;
+
+    function clearTourHighlight() {
+        if (currentHighlightedEl) {
+            currentHighlightedEl.classList.remove('tour-highlight');
+            currentHighlightedEl = null;
+        }
+    }
+
+    function showTourStep(idx) {
+        if (idx < 0 || idx >= TOUR_STEPS.length) {
+            endTutorial();
+            return;
+        }
+        tourIndex = idx;
+        const step = TOUR_STEPS[idx];
+        clearTourHighlight();
+
+        if (step.mobileTab) setMobileTab(step.mobileTab);
+
+        if (step.selector) {
+            const el = document.querySelector(step.selector);
+            if (el) {
+                currentHighlightedEl = el;
+                el.classList.add('tour-highlight');
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        dom.tourStepBadge.textContent = `Paso ${idx + 1} / ${TOUR_STEPS.length}`;
+        dom.tourTitle.textContent = step.title;
+        dom.tourDesc.textContent = step.desc;
+        dom.tourTip.textContent = `Consejo: ${step.tip}`;
+        dom.btnTourPrev.style.visibility = idx === 0 ? 'hidden' : 'visible';
+        dom.btnTourNext.textContent = idx === TOUR_STEPS.length - 1 ? 'Finalizar ✓' : 'Siguiente →';
+
+        dom.tourDots.innerHTML = TOUR_STEPS.map(
+            (_, i) => `<span class="tour-dot ${i === idx ? 'active' : ''}"></span>`
+        ).join('');
+
+        dom.tourOverlay.classList.add('open');
+    }
+
+    function startTutorial() {
+        closeAllModals();
+        showTourStep(0);
+    }
+
+    function endTutorial() {
+        clearTourHighlight();
+        tourIndex = -1;
+        if (dom.tourOverlay) dom.tourOverlay.classList.remove('open');
+    }
+
     function openModal(modalEl) {
         closeAllModals();
         modalEl.classList.add('open');
@@ -3187,6 +4527,11 @@
             if (isPlaying) stopMetronome();
             activeRoutine = null;
             state.beatsPerBar = 4;
+            state.selectedMeter = '4/4';
+            state.timeSigNum = 4;
+            state.timeSigDen = 4;
+            state.partitionMode = false;
+            state.partitionMeterBeats = null;
             state.trackBEnabled = false;
             state.trackBMode = 'sync';
             state.trackBBeats = 3;
@@ -3198,13 +4543,29 @@
                 B: Array.from({ length: 4 }, () => createBeat(1))
             };
             state.currentBPM = 60;
+            state.soundTimbre = 'solkattu';
             state.activeLessonId = null;
             state.silenceOn = false;
             state.speedTrainerOn = false;
             syncAllUI();
             saveState();
         });
+        dom.btnTutorial.addEventListener('click', startTutorial);
         dom.btnHelp.addEventListener('click', () => openModal(dom.helpModal));
+
+        // Mobile tabs navigation
+        if (dom.mobileNavTabs) {
+            dom.mobileNavTabs.addEventListener('click', (e) => {
+                const btn = e.target.closest('.mobile-tab-btn');
+                if (!btn) return;
+                setMobileTab(btn.dataset.mtab);
+            });
+        }
+
+        // Tutorial controls
+        if (dom.btnTourClose) dom.btnTourClose.addEventListener('click', endTutorial);
+        if (dom.btnTourPrev) dom.btnTourPrev.addEventListener('click', () => showTourStep(tourIndex - 1));
+        if (dom.btnTourNext) dom.btnTourNext.addEventListener('click', () => showTourStep(tourIndex + 1));
         dom.btnCloseBanner.addEventListener('click', () => {
             state.activeLessonId = null;
             renderExerciseBanner();
@@ -3274,6 +4635,9 @@
             syncAllUI();
             saveState();
         });
+        dom.btnPrint.addEventListener('click', exportDirectPdf);
+        dom.btnExportMidi.addEventListener('click', exportCurrentToMidi);
+        dom.btnShareUrl.addEventListener('click', sharePatternUrl);
 
         // SVG interaction
         dom.notationSvg.addEventListener('click', (e) => {
@@ -3334,12 +4698,28 @@
             const preset = METER_PRESETS[key];
             if (!preset) {
                 state.selectedMeter = 'custom';
+                if (state.partitionMode) {
+                    state.partitionMeterBeats = null;
+                    state.tracks.B = buildBeatUnitTrack(state.tracks.A.length, null);
+                    syncAllUI();
+                }
                 saveState();
                 return;
             }
             state.selectedMeter = key;
             state.timeSigNum = preset.num;
             state.timeSigDen = preset.den;
+
+            // Si estamos en Modo Particiones, CONSERVA todas las particiones, las distribuye en compases
+            // y actualiza Pista B con la Unidad de Tiempo exacta del compás (♩, ♪, 𝅗𝅥, ♩., 𝅗𝅥.)
+            if (state.partitionMode) {
+                state.partitionMeterBeats = preset.beats;
+                state.tracks.B = buildBeatUnitTrack(state.tracks.A.length, preset.beats);
+                syncAllUI();
+                saveState();
+                return;
+            }
+
             state.beatsPerBar = preset.beats;
             state.tracks.A = preset.build();
             state.selectedBeatIndex = 0;
@@ -3401,6 +4781,89 @@
         dom.selectTimbre.addEventListener('change', (e) => { state.soundTimbre = e.target.value; saveState(); });
         dom.toggleSolkattuVoice.addEventListener('change', (e) => { state.solkattuVoiceOn = e.target.checked; saveState(); });
         dom.togglePitchDiff.addEventListener('change', (e) => { state.pitchDiff = e.target.checked; saveState(); });
+
+        // Paneo L/R
+        dom.panASlider.addEventListener('input', (e) => {
+            state.panA = parseFloat(e.target.value);
+            if (pannerA && pannerA.pan && audioCtx) pannerA.pan.setTargetAtTime(state.panA, audioCtx.currentTime, 0.02);
+            saveState();
+        });
+        dom.panBSlider.addEventListener('input', (e) => {
+            state.panB = parseFloat(e.target.value);
+            if (pannerB && pannerB.pan && audioCtx) pannerB.pan.setTargetAtTime(state.panB, audioCtx.currentTime, 0.02);
+            saveState();
+        });
+        dom.btnPanSplit.addEventListener('click', () => {
+            const isSplit = state.panA < -0.2 && state.panB > 0.2;
+            state.panA = isSplit ? 0 : -0.85;
+            state.panB = isSplit ? 0 : 0.85;
+            if (pannerA && pannerA.pan && audioCtx) pannerA.pan.setTargetAtTime(state.panA, audioCtx.currentTime, 0.02);
+            if (pannerB && pannerB.pan && audioCtx) pannerB.pan.setTargetAtTime(state.panB, audioCtx.currentTime, 0.02);
+            dom.panASlider.value = state.panA;
+            dom.panBSlider.value = state.panB;
+            dom.btnPanSplit.textContent = isSplit ? 'Separar L/R' : 'Centrar L/R';
+            saveState();
+        });
+
+        // Dron / Pedal de Referencia
+        dom.toggleDrone.addEventListener('change', (e) => {
+            state.droneOn = e.target.checked;
+            dom.droneConfig.classList.toggle('hidden', !state.droneOn);
+            updateDroneLive();
+            saveState();
+        });
+        dom.selectDroneNote.addEventListener('change', (e) => {
+            state.droneNote = e.target.value;
+            updateDroneLive();
+            saveState();
+        });
+        dom.droneVolSlider.addEventListener('input', (e) => {
+            state.droneVol = parseFloat(e.target.value);
+            updateDroneLive();
+            saveState();
+        });
+
+        // Cuenta Previa, Swing y Bucle A-B
+        dom.selectCountIn.addEventListener('change', (e) => {
+            state.countInBars = clamp(parseInt(e.target.value, 10) || 0, 0, 2);
+            saveState();
+        });
+        dom.swingSlider.addEventListener('input', (e) => {
+            state.swingPercent = clamp(parseInt(e.target.value, 10) || 50, 50, 75);
+            dom.swingVal.textContent = `${state.swingPercent}%`;
+            saveState();
+        });
+        dom.toggleLoopAB.addEventListener('change', (e) => {
+            state.loopEnabled = e.target.checked;
+            dom.loopABConfig.classList.toggle('hidden', !state.loopEnabled);
+            renderNotationSVG();
+            saveState();
+        });
+        dom.loopStartInput.addEventListener('change', (e) => {
+            state.loopStartBeat = clamp(parseInt(e.target.value, 10) || 1, 1, state.beatsPerBar);
+            if (state.loopEndBeat < state.loopStartBeat) state.loopEndBeat = state.loopStartBeat;
+            syncAllUI();
+            saveState();
+        });
+        dom.loopEndInput.addEventListener('change', (e) => {
+            state.loopEndBeat = clamp(parseInt(e.target.value, 10) || state.beatsPerBar, state.loopStartBeat, state.beatsPerBar);
+            syncAllUI();
+            saveState();
+        });
+
+        // Evaluador de Precisión (Pad + Micrófono)
+        dom.btnPrecisionPad.addEventListener('click', evaluatePrecisionHit);
+        dom.btnPrecisionMic.addEventListener('click', toggleMicEvaluator);
+        dom.btnPrecisionReset.addEventListener('click', () => {
+            precisionHits = 0;
+            precisionExact = 0;
+            if (dom.precisionNeedle) {
+                dom.precisionNeedle.style.left = '50%';
+                dom.precisionNeedle.style.backgroundColor = '#f59e0b';
+            }
+            if (dom.precisionMs) dom.precisionMs.textContent = 'Pulsa el Pad o activa el Micrófono';
+            if (dom.precisionAcc) dom.precisionAcc.textContent = '--%';
+        });
 
         // Trainers
         dom.toggleFlash.addEventListener('change', (e) => { state.flashOn = e.target.checked; saveState(); });
@@ -3521,6 +4984,31 @@
             generateRandomTraining(dom.randCategory.value, dom.randBeats.value, dom.randDifficulty.value);
         });
 
+        // Explorador de Particiones Completas (3-8)
+        if (dom.partDivSelect) {
+            dom.partDivSelect.addEventListener('change', renderPartitionsExplorer);
+        }
+        if (dom.partSetsRow) {
+            dom.partSetsRow.addEventListener('click', (e) => {
+                const btn = e.target.closest('.load-part-set');
+                if (!btn) return;
+                loadPartitionSet(parseInt(btn.dataset.div, 10), parseInt(btn.dataset.set, 10), false);
+            });
+        }
+        if (dom.btnPartRandom) {
+            dom.btnPartRandom.addEventListener('click', () => {
+                const n = parseInt(dom.partDivSelect.value, 10) || 4;
+                loadPartitionSet(n, 0, true);
+            });
+        }
+
+        // Re-render responsivo del pentagrama al cambiar tamaño/orientación de pantalla
+        let resizeTimer = null;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => renderNotationSVG(), 140);
+        });
+
         // Routines modal
         dom.builtinRoutinesList.addEventListener('click', (e) => {
             const btn = e.target.closest('.start-builtin-routine');
@@ -3610,12 +5098,17 @@
 
         // Keyboard shortcuts
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') { closeAllModals(); return; }
+            if (e.key === 'Escape') {
+                closeAllModals();
+                endTutorial();
+                return;
+            }
             const tag = document.activeElement && document.activeElement.tagName;
             if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
 
             if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
             else if (e.key === 't' || e.key === 'T') { e.preventDefault(); handleTap(); }
+            else if (e.key === 'p' || e.key === 'P') { e.preventDefault(); evaluatePrecisionHit(); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); updateBPM(state.currentBPM + (e.shiftKey ? 5 : 1), true); }
             else if (e.key === 'ArrowDown') { e.preventDefault(); updateBPM(state.currentBPM - (e.shiftKey ? 5 : 1), true); }
             else if (e.key === 'f' || e.key === 'F') { state.isFocusMode = !state.isFocusMode; syncAllUI(); saveState(); }
@@ -3647,6 +5140,7 @@
     loadState();
     loadProgress();
     bindEvents();
+    setMobileTab('tempo');
     syncAllUI();
     initSplashIntro();
     registerPWA();
