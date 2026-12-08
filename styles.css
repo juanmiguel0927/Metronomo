@@ -1375,6 +1375,9 @@ body.app-locked .beat-hitbox {
     opacity: 1;
     pointer-events: auto;
 }
+#resource-help-modal {
+    z-index: 150;
+}
 
 .modal-box {
     background-color: var(--bg-panel);
@@ -1813,6 +1816,135 @@ body.dark-mode .master-toggle-btn.active { color: #6ee7b7; }
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+}
+
+/* Guided Practice Plan & Self-Evaluation */
+.guided-plan-box {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(16, 185, 129, 0.1));
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.guided-stages-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+
+@media (min-width: 640px) {
+    .guided-stages-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.stage-pill {
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 10.5px;
+}
+
+.stage-pill.is-current {
+    border-color: var(--accent-amber);
+    box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.35);
+}
+
+.stage-pill.is-done {
+    border-color: var(--accent-emerald);
+}
+
+.stage-mini-bar {
+    height: 4px;
+    background-color: var(--bg-muted);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.stage-mini-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #f59e0b, #10b981);
+}
+
+.guided-banner {
+    background: linear-gradient(135deg, #451a03, #0f172a);
+    color: #fef3c7;
+    border: 1px solid #f59e0b;
+    border-radius: var(--radius-md);
+    padding: 11px 15px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.eval-options-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin: 12px 0;
+}
+
+@media (min-width: 640px) {
+    .eval-options-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.eval-rating-btn {
+    padding: 12px 10px;
+    border-radius: 10px;
+    border: 2px solid var(--border-strong);
+    background-color: var(--bg-subtle);
+    color: var(--text-main);
+    font-weight: 800;
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    text-align: center;
+    transition: all 0.15s ease;
+}
+
+.eval-rating-btn:hover { border-color: var(--accent-blue); }
+.eval-rating-btn.selected-low { border-color: #ef4444; background-color: rgba(239, 68, 68, 0.12); }
+.eval-rating-btn.selected-mid { border-color: #f59e0b; background-color: rgba(245, 158, 11, 0.14); }
+.eval-rating-btn.selected-high { border-color: #10b981; background-color: rgba(16, 185, 129, 0.15); }
+
+.eval-checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.eval-check-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.eval-advice-box {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background-color: rgba(59, 130, 246, 0.1);
+    border-left: 3px solid var(--accent-blue);
+    font-size: 12px;
+    color: var(--text-main);
 }
 
 /* Precision Evaluator (Tap Pad + Mic) */

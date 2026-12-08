@@ -1,4 +1,4 @@
-const CACHE_NAME = 'metronomo-pro-v6';
+const CACHE_NAME = 'metronomo-pro-v12';
 const ASSETS = [
   './',
   './index.html',

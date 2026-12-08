@@ -90,6 +90,15 @@
                 <p id="print-meta">60 BPM · Juan Miguel Ríos Redondo</p>
             </div>
 
+            <!-- BANNER DE PRÁCTICA GUIADA ACTIVA -->
+            <section id="guided-banner" class="col-full guided-banner hidden">
+                <div id="guided-banner-text" style="font-size:12px;"></div>
+                <div class="beat-tools">
+                    <button type="button" id="btn-open-eval" class="btn-emerald" style="padding:6px 10px;">✅ Autoevaluar</button>
+                    <button type="button" id="btn-guided-stop" class="util-btn btn-danger" style="padding:5px 9px;">Salir del Plan</button>
+                </div>
+            </section>
+
             <!-- BANNER DE RUTINA ACTIVA (PLAYLIST) -->
             <section id="routine-banner" class="col-full routine-banner hidden">
                 <div id="routine-banner-text" style="font-size:12px;"></div>
@@ -139,9 +148,11 @@
                         <div class="monitor-actions">
                             <button type="button" id="btn-zoom-out" class="monitor-btn" title="Reducir tamaño de partitura">🔍−</button>
                             <button type="button" id="btn-zoom-in" class="monitor-btn" title="Aumentar tamaño de partitura">🔍+</button>
+                            <button type="button" id="btn-quick-rests" class="monitor-btn" title="Insertar silencios aleatorios en el ejercicio actual (Tecla R)">🎲 Silencios</button>
+                            <button type="button" id="btn-quick-restore" class="monitor-btn hidden" title="Restaurar todas las notas originales">↩ Notas</button>
                             <button type="button" id="btn-toggle-pad" class="monitor-btn" title="Mostrar u ocultar el Pad de Precisión justo debajo de la partitura">🎯 Pad</button>
-                            <button type="button" id="btn-dual-view" class="monitor-btn hidden" title="Mostrar Pista A y Pista B apiladas simultáneamente">Vista Dual</button>
-                            <button type="button" id="btn-cursor-toggle" class="monitor-btn is-active" title="Activar o desactivar cursor y seguimiento automático">Cursor: ON</button>
+                            <button type="button" id="btn-dual-view" class="monitor-btn hidden" title="Mostrar Pista A y Pista B apiladas simultáneamente (Tecla D)">Vista Dual</button>
+                            <button type="button" id="btn-cursor-toggle" class="monitor-btn is-active" title="Activar o desactivar cursor visual (Tecla C)">Cursor: ON</button>
                             <button type="button" id="btn-toggle-track-b" class="monitor-btn">Activar Pista B</button>
                             <button type="button" id="btn-focus-mode" class="monitor-btn">Modo Foco</button>
                             <button type="button" id="btn-print" class="monitor-btn" title="Descargar partitura directamente en PDF">PDF</button>
@@ -279,7 +290,8 @@
                     <div id="track-b-poly-section" class="stack hidden" style="gap:8px; padding-top:6px; border-top:1px solid var(--border-color);">
                         <div class="inline-control">
                             <span class="control-label text-emerald">Modo Pista B</span>
-                            <select id="select-track-b-mode" class="select-input" style="max-width:190px;">
+                            <select id="select-track-b-mode" class="select-input" style="max-width:205px;">
+                                <option value="auto" selected>Automático (según entrenamiento)</option>
                                 <option value="sync">Sincronizado (igual a A)</option>
                                 <option value="polymeter">Polimetría (compases distintos)</option>
                                 <option value="poly">Polirritmia a:b (misma duración)</option>
@@ -447,8 +459,12 @@
                         <input type="number" id="silence-mute-bars" class="mini-num" min="1" max="8" value="1" />
                         <label style="display:inline-flex; align-items:center; gap:4px; margin-left:auto; cursor:pointer;">
                             <input type="checkbox" id="toggle-silence-random" />
-                            <span>Aleatorio</span>
+                            <span>Compás aleatorio</span>
                         </label>
+                        <div style="width:100%; display:flex; gap:6px; margin-top:4px; padding-top:6px; border-top:1px solid var(--border-color);">
+                            <button type="button" id="btn-random-note-rests" class="btn-primary" style="flex:1; padding:6px 8px; font-size:10px;">🎲 Silencios Aleatorios en Notas</button>
+                            <button type="button" id="btn-restore-note-rests" class="mini-btn" style="padding:6px 8px;" title="Restaurar las notas originales del ejercicio">↩ Restaurar</button>
+                        </div>
                     </div>
 
                     <div class="toggle-row">
@@ -541,48 +557,214 @@
         <div class="modal-box">
             <div class="modal-header">
                 <div>
-                    <h2 id="training-modal-title" class="modal-title">Currículo de Entrenamiento Rítmico (43 Ejercicios)</h2>
-                    <p style="font-size:12px; color:var(--text-muted);">Ejercicios progresivos por nivel, registro de progreso y generador aleatorio.</p>
+                    <h2 id="training-modal-title" class="modal-title">Currículo de Entrenamiento Rítmico</h2>
+                    <p style="font-size:12px; color:var(--text-muted);">Plan guiado automático, entrenamiento básico, Jathis, laboratorio avanzado y generador aleatorio.</p>
                 </div>
                 <button type="button" id="btn-close-training" class="modal-close" aria-label="Cerrar">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
             </div>
 
-            <!-- RESUMEN DE PROGRESO -->
+            <!-- RESUMEN DE PROGRESO Y RACHA -->
             <div class="progress-summary">
                 <div class="progress-stats-row">
-                    <span id="progress-text">Progreso: 0 / 43 ejercicios dominados (0%)</span>
-                    <span id="progress-time-text">Estudio hoy: 0 min · Total: 0 min</span>
+                    <span id="progress-text">Avance global: 0%</span>
+                    <span id="progress-time-text">Estudio hoy: 0 min · Racha: 0 días</span>
                 </div>
                 <div class="progress-bar-track">
                     <div id="progress-bar-fill" class="progress-bar-fill"></div>
                 </div>
             </div>
 
-            <!-- PARTICIONES COMPLETAS (TODAS LAS AGRUPACIONES POSIBLES EN 3, 4, 5, 6, 7 Y 8) -->
+            <!-- PLAN DE PRÁCTICA GUIADA AUTOMÁTICA CON AUTOEVALUACIÓN -->
+            <div class="guided-plan-box">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div class="partitions-box-title" style="color:var(--accent-amber);">🧭 Plan de Práctica Guiada Automática</div>
+                    <button type="button" class="mini-btn resource-help-btn" data-help-topic="guided" style="border-color:var(--accent-amber); color:var(--accent-amber);">? Guía</button>
+                </div>
+                <div id="guided-next-summary" style="font-size:12px; color:var(--text-secondary);"></div>
+                <div id="guided-stages-grid" class="guided-stages-grid"></div>
+                <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end;">
+                    <button type="button" id="btn-start-guided" class="btn-emerald">▶ Iniciar Sesión Guiada</button>
+                </div>
+            </div>
+
+            <!-- PARTICIONES COMPLETAS -->
             <div class="partitions-box">
-                <div class="partitions-box-title">🎼 Entrenamiento Básico · Todas las Particiones Posibles (252 combinaciones)</div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div class="partitions-box-title">🎼 Entrenamiento Básico · Particiones</div>
+                    <button type="button" class="mini-btn resource-help-btn" data-help-topic="partitions" style="border-color:var(--accent-blue); color:var(--accent-blue);">? Guía</button>
+                </div>
                 <div class="random-gen-grid">
                     <label class="random-gen-field">
                         <span>División:</span>
                         <select id="part-div-select" class="select-input">
-                            <option value="3">En 3 · Todas las 4 particiones</option>
-                            <option value="4" selected>En 4 · Todas las 8 particiones</option>
-                            <option value="5">En 5 · Todas las 16 particiones</option>
-                            <option value="6">En 6 · Todas las 32 particiones (2 sets)</option>
-                            <option value="7">En 7 · Todas las 64 particiones (4 sets)</option>
-                            <option value="8">En 8 · Todas las 128 particiones (8 sets)</option>
+                            <option value="3">En 3 · Particiones en Tresillo</option>
+                            <option value="4" selected>En 4 · Particiones en Semicorcheas</option>
+                            <option value="5">En 5 · Particiones en Quintillo</option>
+                            <option value="6">En 6 · Particiones en Seisillo</option>
+                            <option value="7">En 7 · Particiones en Septillo</option>
+                            <option value="8">En 8 · Particiones en Fusas</option>
                         </select>
                     </label>
-                    <button type="button" id="btn-part-random" class="btn-emerald" style="margin-left:auto;">🎲 8 Aleatorias</button>
+                    <button type="button" id="btn-part-random" class="btn-emerald" style="margin-left:auto;">🎲 Aleatorias</button>
                 </div>
                 <div id="part-sets-row" class="partitions-sets-row"></div>
             </div>
 
+            <!-- EXPLORADOR COMPLETO DE JATHIS -->
+            <div class="partitions-box" style="background:linear-gradient(135deg, rgba(16, 185, 129, 0.09), rgba(245, 158, 11, 0.08)); border-color:rgba(16, 185, 129, 0.4);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div class="partitions-box-title" style="color:var(--accent-emerald);">⚡ Explorador de Jathis y Verticales</div>
+                    <button type="button" id="btn-jathi-help" class="mini-btn resource-help-btn" data-help-topic="jathis" style="border-color:var(--accent-emerald); color:var(--accent-emerald);">? Guía</button>
+                </div>
+                <div class="random-gen-grid">
+                    <label class="random-gen-field">
+                        <span>Pista A · Gati:</span>
+                        <select id="jathi-gati-a" class="select-input">
+                            <option value="3">Tisra (3)</option>
+                            <option value="4" selected>Chatusra (4)</option>
+                            <option value="5">Khanda (5)</option>
+                            <option value="6">Tisra 2ª Vel. (6)</option>
+                            <option value="7">Misra (7)</option>
+                        </select>
+                    </label>
+                    <label class="random-gen-field">
+                        <span>Jathi A:</span>
+                        <select id="jathi-val-a" class="select-input">
+                            <option value="3" selected>Jathi 3 (3T)</option>
+                            <option value="4">Jathi 4 (4T)</option>
+                            <option value="5">Jathi 5 (5T)</option>
+                            <option value="7">Jathi 7 (7T)</option>
+                        </select>
+                    </label>
+                    <button type="button" id="btn-load-single-jathi" class="btn-primary">Cargar Jathi</button>
+                </div>
+                <div class="random-gen-grid" style="padding-top:6px; border-top:1px solid var(--border-color);">
+                    <label class="random-gen-field">
+                        <span>Vertical vs Pista B · Gati:</span>
+                        <select id="jathi-gati-b" class="select-input">
+                            <option value="3">Tisra (3)</option>
+                            <option value="4">Chatusra (4)</option>
+                            <option value="5" selected>Khanda (5)</option>
+                            <option value="6">Tisra 2ª Vel. (6)</option>
+                            <option value="7">Misra (7)</option>
+                        </select>
+                    </label>
+                    <label class="random-gen-field">
+                        <span>Jathi B:</span>
+                        <select id="jathi-val-b" class="select-input">
+                            <option value="3" selected>Jathi 3 (3T)</option>
+                            <option value="4">Jathi 4 (4T)</option>
+                            <option value="5">Jathi 5 (5T)</option>
+                            <option value="7">Jathi 7 (7T)</option>
+                        </select>
+                    </label>
+                    <button type="button" id="btn-load-vertical-jathi" class="btn-emerald" style="margin-left:auto;">Cargar Dúo Vertical</button>
+                </div>
+            </div>
+
+            <!-- LABORATORIO RÍTMICO AVANZADO -->
+            <div class="partitions-box" style="background:linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(236, 72, 153, 0.07)); border-color:rgba(139, 92, 246, 0.4);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div class="partitions-box-title" style="color:var(--accent-purple);">🏛️ Laboratorio Avanzado · Talas (Kriya), Mukthayis, Yatis, Trikala y Atita/Anagata</div>
+                    <button type="button" class="mini-btn resource-help-btn" data-help-topic="lab" style="border-color:var(--accent-purple); color:var(--accent-purple);">? Guía</button>
+                </div>
+
+                <!-- 1. Los 35 Suladi Sapta Talas + Guía Visual de Kriya -->
+                <div class="random-gen-grid">
+                    <label class="random-gen-field">
+                        <span>Tala (35 Suladi):</span>
+                        <select id="tala-family" class="select-input">
+                            <option value="triputa" selected>Triputa (L + D + D)</option>
+                            <option value="dhruva">Dhruva (L + D + L + L)</option>
+                            <option value="matya">Matya (L + D + L)</option>
+                            <option value="rupaka">Rupaka (D + L)</option>
+                            <option value="jhampa">Jhampa (L + U + D)</option>
+                            <option value="ata">Ata (L + L + D + D)</option>
+                            <option value="eka">Eka (L)</option>
+                        </select>
+                    </label>
+                    <label class="random-gen-field">
+                        <span>Jathi del Laghu:</span>
+                        <select id="tala-jathi" class="select-input">
+                            <option value="3">Tisra (3)</option>
+                            <option value="4" selected>Chatusra (4)</option>
+                            <option value="5">Khanda (5)</option>
+                            <option value="7">Misra (7)</option>
+                            <option value="9">Sankeerna (9)</option>
+                        </select>
+                    </label>
+                    <label class="random-gen-field">
+                        <span>Gati:</span>
+                        <select id="tala-gati" class="select-input">
+                            <option value="3">3</option>
+                            <option value="4" selected>4</option>
+                            <option value="5">5</option>
+                            <option value="7">7</option>
+                        </select>
+                    </label>
+                    <button type="button" id="btn-load-tala35" class="btn-primary" style="margin-left:auto;">Cargar Tala + Kriya</button>
+                </div>
+
+                <!-- 2. Calculadora de Mukthayi / Korvai (Cadencia Triple al Sam) -->
+                <div class="random-gen-grid" style="padding-top:6px; border-top:1px solid var(--border-color);">
+                    <label class="random-gen-field">
+                        <span>Mukthayi · Tiempos:</span>
+                        <select id="muk-beats" class="select-input">
+                            <option value="4">4T</option>
+                            <option value="5">5T</option>
+                            <option value="6">6T</option>
+                            <option value="7">7T</option>
+                            <option value="8" selected>8T (Adi)</option>
+                        </select>
+                    </label>
+                    <label class="random-gen-field">
+                        <span>Gati:</span>
+                        <select id="muk-gati" class="select-input">
+                            <option value="3">3</option>
+                            <option value="4" selected>4</option>
+                            <option value="5">5</option>
+                            <option value="7">7</option>
+                        </select>
+                    </label>
+                    <label class="random-gen-field">
+                        <span>Frase A:</span>
+                        <input type="number" id="muk-phrase" class="mini-num" min="3" max="11" value="5" />
+                    </label>
+                    <label class="random-gen-field">
+                        <span>Pausa K:</span>
+                        <input type="number" id="muk-gap" class="mini-num" min="0" max="4" value="2" />
+                    </label>
+                    <button type="button" id="btn-calc-mukthayi" class="btn-emerald" style="margin-left:auto;">Calcular Mukthayi al Sam</button>
+                </div>
+
+                <!-- 3. Los 6 Yatis, Trikala y Desplazamiento Atita / Anagata -->
+                <div class="random-gen-grid" style="padding-top:6px; border-top:1px solid var(--border-color);">
+                    <label class="random-gen-field">
+                        <span>6 Yatis:</span>
+                        <select id="yati-type" class="select-input">
+                            <option value="sama">Sama (Constante 4+4+4+4)</option>
+                            <option value="srotovaha">Srotovaha (Creciente 3+5+7)</option>
+                            <option value="gopuchha">Gopuchha (Decreciente 7+5+3)</option>
+                            <option value="damara">Damara (Reloj de arena 5+3+1+3+5)</option>
+                            <option value="mridanga">Mridanga (Diamante 1+3+5+3+1)</option>
+                            <option value="vishama">Vishama (Irregular 5+2+7+3+4)</option>
+                        </select>
+                    </label>
+                    <button type="button" id="btn-load-yati" class="btn-primary">Cargar Yati</button>
+                    <button type="button" id="btn-load-trikala" class="mini-btn" style="border-color:var(--accent-purple); color:var(--accent-purple);">⚡ Trikala (×1·×2·×4)</button>
+                    <button type="button" id="btn-load-atita" class="mini-btn" style="border-color:var(--accent-amber); color:var(--accent-amber);">Atita (Antes de Sam)</button>
+                    <button type="button" id="btn-load-anagata" class="mini-btn" style="border-color:var(--accent-amber); color:var(--accent-amber);">Anagata (Después de Sam)</button>
+                </div>
+            </div>
+
             <!-- GENERADOR ALEATORIO -->
             <div class="random-gen-box">
-                <div class="random-gen-title">🎲 Generador Aleatorio de Entrenamientos</div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div class="random-gen-title">🎲 Generador Aleatorio de Entrenamientos</div>
+                    <button type="button" class="mini-btn resource-help-btn" data-help-topic="random" style="border-color:var(--accent-emerald); color:var(--accent-emerald);">? Guía</button>
+                </div>
                 <div class="random-gen-grid">
                     <label class="random-gen-field">
                         <span>Tipo:</span>
@@ -702,109 +884,196 @@
             </div>
 
             <div class="help-section">
-                <h3 class="help-section-title">1. Conceptos Rítmicos y Karnáticos (Significado y Uso)</h3>
+                <h3 class="help-section-title">1. Conceptos Rítmicos (Teoría Occidental y equivalencia Karnática)</h3>
                 <div class="glossary-grid">
                     <div class="glossary-card">
-                        <div class="glossary-term">Tala, Sam, Anga y Kriya</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> El <em>Tala</em> es el ciclo métrico completo (ej. <em>Adi Tala</em> de 8 tiempos). El <em>Sam</em> es el Tiempo 1 donde todo resuelve. Los <em>Angas</em> son las secciones internas (<em>Laghu</em>, <em>Drutam</em>) y el <em>Kriya</em> es el gesto de mano que marca el ciclo.</div>
-                        <div class="glossary-use">Uso: Mantén el Pulso Tala audible y marca el Kriya con tu mano para no perder el Sam en frases largas.</div>
+                        <div class="glossary-term">Ciclo Métrico, Tiempo 1 y Gesto Manual (Tala, Sam, Anga, Kriya)</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Un ciclo métrico largo (<em>Tala</em>) funciona como una estructura fija de compases dividida en secciones internas (<em>Angas</em>). El Tiempo 1 donde todo resuelve es el punto de reposo (<em>Sam</em>), y la marcación física con la mano —palma, dedos, giro— es la guía gestual (<em>Kriya</em>).</div>
+                        <div class="glossary-use">Uso: Mantén el Pulso Guía audible y marca el gesto con la mano para orientarte en ciclos largos.</div>
                     </div>
 
                     <div class="glossary-card">
                         <div class="glossary-term">Compases Simples, Compuestos y de Amalgama</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> Los <em>Simples</em> (<code>2/4, 3/4, 4/4, 2/2</code>) tienen subdivisión binaria; los <em>Compuestos</em> (<code>6/8, 9/8, 12/8, 15/8</code>) tienen subdivisión ternaria por pulso (3 corcheas por tiempo); los de <em>Amalgama / Aksak</em> (<code>5/4, 5/8, 7/8, 8/8 3+3+2, 9/8 2+2+2+3, 11/8</code>) combinan pulsos binarios y ternarios.</div>
-                        <div class="glossary-use">Uso: Selecciona cualquier compás en «Estructura de Compás / Tala» para configurar automáticamente tiempos, subdivisiones y acentos.</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Los <em>Simples</em> (<code>2/4, 3/4, 4/4, 3/8, 2/2</code>) tienen subdivisión binaria; los <em>Compuestos</em> (<code>6/8, 9/8, 12/8, 15/8</code>) tienen subdivisión ternaria por pulso (unidad de tiempo con puntillo); los de <em>Amalgama / Aksak</em> (<code>5/4, 5/8, 7/8, 8/8 3+3+2, 11/8</code>) combinan pulsos binarios y ternarios.</div>
+                        <div class="glossary-use">Uso: Elige cualquier compás en «Estructura de Compás» para ver su fraccionario (con abreviatura C y Alla Breve) y su unidad de tiempo en Pista B.</div>
                     </div>
 
                     <div class="glossary-card">
-                        <div class="glossary-term">Laya y Tempos Tradicionales en Italiano</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> Combina la clasificación tradicional italiana (<em>Larghissimo, Grave, Largo, Adagio, Andante, Moderato, Allegro, Vivace, Presto, Prestissimo</em> hasta 400 BPM) con el rango <em>Laya</em> (<em>Vilamba, Madhya, Druta</em>).</div>
-                        <div class="glossary-use">Uso: Inicia siempre ejercicios de 5, 7, 9 o polirritmia en Largo / Vilamba Laya antes de acelerar.</div>
+                        <div class="glossary-term">Velocidad / Tempo en Italiano y Rango (Laya)</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Combina la terminología italiana clásica (<em>Larghissimo, Grave, Largo, Adagio, Andante, Moderato, Allegro, Vivace, Presto, Prestissimo</em> hasta 400 BPM) con los rangos de velocidad progresiva (<em>Laya</em>: lento <em>Vilamba</em>, medio <em>Madhya</em>, rápido <em>Druta</em>).</div>
+                        <div class="glossary-use">Uso: Inicia siempre subdivisiones impares y polirritmias en Largo (<em>Vilamba Laya</em>) antes de acelerar.</div>
                     </div>
 
                     <div class="glossary-card">
-                        <div class="glossary-term">Gati / Nadai y Matra</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> <em>Gati</em> (o <em>Nadai</em>) es la subdivisión de un pulso en partes iguales: <em>Tisra</em> (3), <em>Chatusra</em> (4), <em>Khanda</em> (5), <em>Misra</em> (7) y <em>Sankeerna</em> (9). Cada subdivisión individual se llama <em>Matra</em>.</div>
-                        <div class="glossary-use">Uso: Ajusta la subdivisión de cada tiempo en el editor o entrena el Nivel 1.</div>
+                        <div class="glossary-term">Subdivisión Regular del Pulso (Gati / Nadai) y Unidad Mínima (Matra)</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> División equitativa de cada tiempo en figuras iguales: tresillo (<em>Tisra</em> 3), semicorcheas (<em>Chatusra</em> 4), quintillo (<em>Khanda</em> 5), seisillo (<em>Tisra 2ª vel.</em> 6), septillo (<em>Misra</em> 7) y novillo (<em>Sankeerna</em> 9). Cada golpe mínimo se denomina unidad de subdivisión (<em>Matra</em>).</div>
+                        <div class="glossary-use">Uso: Modifica la subdivisión en el editor o entrena la Escalera de Subdivisiones (Nivel 1).</div>
                     </div>
 
                     <div class="glossary-card">
-                        <div class="glossary-term">Solkattu / Konnakol y Regla Cross-Bar</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> Lenguaje vocal rítmico (<em>Ta</em>, <em>Ta-Ka</em>, <em>Ta-Ki-Da</em>, <em>Ta-Ke-Di-Mi</em>, <em>Ta-Di-Ghi-Na-Ton</em>, etc.) que asigna sílabas precisas según el número de notas de cada frase.</div>
-                        <div class="glossary-use">Uso: En polirritmia (ej. 3:4), el Solkattu sigue al <em>Jathi</em> que cruza los tiempos. Haz clic en una sílaba para rotar variantes o activa la Voz Solkattu sintetizada.</div>
+                        <div class="glossary-term">Solfeo Rítmico Vocal (Solkattu / Konnakol)</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Sistema de sílabas rítmicas (<em>Ta, Ta-Ka, Ta-Ki-Da, Ta-Ke-Di-Mi, Ta-Di-Ghi-Na-Ton</em>) que permite vocalizar con precisión cualquier subdivisión o agrupación sin ambigüedad.</div>
+                        <div class="glossary-use">Uso: Haz clic en una sílaba para rotar variantes o usa la Voz Sintetizada 100% offline.</div>
                     </div>
 
                     <div class="glossary-card">
-                        <div class="glossary-term">Jathi y Jathi Bhedam</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> <em>Jathi</em> es la agrupación de matras en frases acentuadas (1 a 9). <em>Jathi Bhedam</em> encadena frases de distinta longitud sobre una subdivisión fija hasta aterrizar en el Sam.</div>
-                        <div class="glossary-use">Uso: Coloca acentos rojos donde inicia cada frase; el motor agrupa el Solkattu automáticamente a través de los tiempos.</div>
+                        <div class="glossary-term">Acentuación Cruzada / Hemiola (Jathi) y Fraseo Asimétrico (Jathi Bhedam)</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Acentuar sistemáticamente cada 3, 4, 5 o 7 notas dentro de una subdivisión distinta crea un pulso cruzado tipo hemiola (<em>Jathi</em>). Encadenar frases de distinta longitud sobre una subdivisión fija hasta caer en el Tiempo 1 es fraseo asimétrico (<em>Jathi Bhedam</em>).</div>
+                        <div class="glossary-use">Uso: En acentuaciones cruzadas se cantan las sílabas de la nueva agrupación (<em>Jathi</em>), nunca las de la subdivisión base (<em>Gati</em>).</div>
                     </div>
 
                     <div class="glossary-card">
-                        <div class="glossary-term">Particiones y Ligaduras (⌒)</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> Forma de dividir un Gati internamente sumando duraciones (ej. en 5: <code>3+2</code>, <code>2+3</code>, <code>2+1+2</code>). Las ligaduras moradas silencian el ataque pero preservan el valor de la matra.</div>
-                        <div class="glossary-use">Uso: Haz clic en una nota hasta ver la ligadura morada (⌒) para interiorizar la subdivisión silenciosa.</div>
+                        <div class="glossary-term">Particiones Aditivas y Figuras con Puntillo</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Agrupar internamente una subdivisión ligando notas consecutivas (ej. en 5: <code>3+2</code>, <code>2+3</code>, <code>2+1+2</code>). La app convierte automáticamente las ligaduras en figuras tradicionales (corchea con puntillo, negra con puntillo, etc.).</div>
+                        <div class="glossary-use">Uso: Practica en Entrenamiento Básico · Particiones con la unidad de tiempo en Pista B.</div>
                     </div>
 
                     <div class="glossary-card">
-                        <div class="glossary-term">Polimetría vs Polirritmia (a:b)</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> En la <em>Polimetría</em> ambas pistas comparten el mismo pulso (BPM) pero tienen compases distintos (ej. <code>2/4</code> vs <code>3/4</code>): el Tiempo 1 coincide cada MCM pulsos (3 compases de 2/4 = 2 compases de 3/4 = 6 pulsos). En la <em>Polirritmia</em> (<code>a:b</code>) ambas pistas duran exactamente lo mismo por compás con velocidades distintas.</div>
-                        <div class="glossary-use">Uso: Activa Pista B y elige «Polimetría» o «Polirritmia» en «Modo Pista B»; la app calcula y muestra automáticamente cada cuánto coincide el Tiempo 1.</div>
+                        <div class="glossary-term">Polimetría vs Polirritmia (a:b) y Polipulsos Verticales</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> En la <em>Polimetría</em> ambas pistas comparten BPM con compases distintos (el Tiempo 1 coincide cada MCM pulsos). En la <em>Polirritmia</em> (<code>a:b</code>) ambas pistas duran igual por compás a tempos distintos (la app calcula el BPM exacto de cada pista). Un <em>Polipulso</em> superpone dos velocidades simultáneas que resuelven juntas.</div>
+                        <div class="glossary-use">Uso: Deja «Modo Pista B» en Automático para que se ajuste solo según cada entrenamiento.</div>
                     </div>
 
                     <div class="glossary-card">
-                        <div class="glossary-term">Gati Bhedam, Nadai Bhedam y Ciclos Anidados</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> <em>Gati Bhedam</em> cambia la subdivisión pulso a pulso. <em>Nadai Bhedam</em> (ciclos anidados) crea un tempo polirrítmico en Pista B y subdivide sus pulsos en otro Gati (ej. <code>4:3</code> en Tisra = <code>12:3</code>).</div>
-                        <div class="glossary-use">Uso: Practica el Nivel 6 para dominar modulaciones métricas reales.</div>
+                        <div class="glossary-term">Cambio de Subdivisión (Gati Bhedam), Modulación Métrica (Nadai Bhedam) y Velocidades (Anuloma / Trikala)</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Cambiar de subdivisión pulso a pulso (<em>Gati Bhedam</em>), subdividir un nuevo tempo polirrítmico (<em>Nadai Bhedam</em>) o duplicar/cuadruplicar la densidad sobre un pulso fijo (<em>Anuloma / Trikala</em>).</div>
+                        <div class="glossary-use">Uso: Entrena el Nivel 6 y el botón Trikala del Laboratorio Avanzado.</div>
                     </div>
 
                     <div class="glossary-card">
-                        <div class="glossary-term">Anuloma-Pratiloma, Yatis y Mukthayi / Tihai</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> <em>Anuloma</em> duplica o triplica la velocidad manteniendo el pulso fijo; los <em>Yatis</em> son formas geométricas de expansión/contracción; el <em>Mukthayi</em> (o <em>Tihai</em>) es una frase repetida 3 veces que resuelve exactamente en el Sam.</div>
-                        <div class="glossary-use">Uso: Utiliza la "Base del Tiempo" (2, 3 o 4) con subdivisiones anidadas y estudia el Nivel 7.</div>
+                        <div class="glossary-term">Formas Geométricas (Yatis), Cadencia Triple (Mukthayi / Korvai) y Desplazamiento (Atita / Anagata)</div>
+                        <div class="glossary-meaning"><strong>Significado:</strong> Secuencias simétricas de expansión/contracción (<em>Yatis</em>), cadencias repetidas 3 veces separadas por silencios medidos (<em>Karvai</em>) que aterrizan en el Tiempo 1 (<em>Mukthayi / Korvai</em>), y resoluciones anticipadas (<em>Atita</em>) o retardadas (<em>Anagata</em>) respecto al Tiempo 1.</div>
+                        <div class="glossary-use">Uso: Explora el Nivel 7 y la Calculadora de Mukthayi en el Laboratorio Avanzado.</div>
                     </div>
                 </div>
             </div>
 
             <div class="help-section">
-                <h3 class="help-section-title">2. Herramientas de la Aplicación</h3>
+                <h3 class="help-section-title">2. Progresión del Plan de Práctica Guiada (Nivel 1 al Nivel 7)</h3>
                 <div class="glossary-grid">
                     <div class="glossary-card">
-                        <div class="glossary-term">Partitura en Sistemas de 4 Tiempos + Cursor</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> La partitura agrupa 4 tiempos por fila horizontal y apila las siguientes filas en vertical (lectura musical real), con cursor brillante, aviso de retorno a Sam y auto-scroll vertical.</div>
-                        <div class="glossary-use">Uso: Activa o desactiva el cursor desde el monitor en cualquier momento.</div>
+                        <div class="glossary-term">Nivel 1 · Subdivisiones Regulares (Gatis)</div>
+                        <div class="glossary-meaning">Control exacto de 3, 4, 5, 6, 7 y 9 notas por pulso sin alterar el tempo base.</div>
+                        <div class="glossary-use">Base indispensable antes de introducir acentos cruzados.</div>
                     </div>
                     <div class="glossary-card">
-                        <div class="glossary-term">Vista Dual Simultánea</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> Muestra Pista A (arriba) y Pista B (abajo) apiladas con sus propios cursores, mostrando la geometría exacta de polirritmias <code>a:b</code> y polipulsos.</div>
-                        <div class="glossary-use">Uso: Activa Pista B y pulsa «Vista Dual» en la cabecera del monitor.</div>
+                        <div class="glossary-term">Nivel 2 · Particiones Aditivas con Puntillos</div>
+                        <div class="glossary-meaning">Lectura y ejecución de células internas en semicorcheas (4), quintillos (5) y septillos (7) con ligaduras convertidas a figuras tradicionales.</div>
+                        <div class="glossary-use">Desarrolla la subdivisión silenciosa interna.</div>
                     </div>
                     <div class="glossary-card">
-                        <div class="glossary-term">Voz Solkattu Sintetizada (Web Audio)</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> Sintetizador vocal por formantes 100% Web Audio (sin latencia, sin archivos externos, compatible con GitHub Pages y modo offline) que pronuncia cada sílaba del Solkattu.</div>
-                        <div class="glossary-use">Uso: Activa «Voz Solkattu sintetizada» para mezclarla con la percusión o elige «Solo Voz Solkattu» en el selector de sonido.</div>
+                        <div class="glossary-term">Nivel 3 · Acentuaciones Cruzadas y Polirritmia (Jathis)</div>
+                        <div class="glossary-meaning">Hemiolas y ciclos polirrítmicos (<code>3:2, 3:4, 4:3, 4:5, 5:4, 7:4</code>) cantando la nueva agrupación contra el pulso.</div>
+                        <div class="glossary-use">Construye independencia real frente a la barra de compás.</div>
                     </div>
                     <div class="glossary-card">
-                        <div class="glossary-term">Rutinas, Progreso, Silencios y Acelerador</div>
-                        <div class="glossary-meaning"><strong>Significado:</strong> <em>Rutinas</em> encadena ejercicios automáticamente; <em>Progreso</em> registra ejercicios dominados, BPM máximo y minutos de estudio; <em>Silencios</em> entrena tu reloj interno; <em>Acelerador</em> sube el tempo progresivamente.</div>
-                        <div class="glossary-use">Uso: Abre «Rutinas» para sesiones guiadas y «Entrenamiento» para marcar tus logros.</div>
+                        <div class="glossary-term">Nivel 4 · Polipulsos Verticales (Dos Tempos)</div>
+                        <div class="glossary-meaning">Superposición simultánea de dos velocidades distintas en Pista A y Pista B dentro del mismo marco de tiempos.</div>
+                        <div class="glossary-use">Usa Separar L/R con audífonos para entrenar el oído polirrítmico.</div>
+                    </div>
+                    <div class="glossary-card">
+                        <div class="glossary-term">Nivel 5 · Fraseo Asimétrico (Jathi Bhedam)</div>
+                        <div class="glossary-meaning">Encadenamiento de frases de distinta longitud que cruzan los pulsos y resuelven exactamente en el Tiempo 1 (<em>Sam</em>).</div>
+                        <div class="glossary-use">Aplica el lenguaje rítmico a la improvisación y lectura moderna.</div>
+                    </div>
+                    <div class="glossary-card">
+                        <div class="glossary-term">Nivel 6 · Multiplicación de Velocidades y Modulación Métrica (Anuloma / Nadai Bhedam)</div>
+                        <div class="glossary-meaning">Cambios exactos ×1/×2/×3 y subdivisión de pulsos polirrítmicos (ciclos dentro de ciclos).</div>
+                        <div class="glossary-use">Domina cambios de velocidad proporcionales sin perder el pulso original.</div>
+                    </div>
+                    <div class="glossary-card">
+                        <div class="glossary-term">Nivel 7 · Ciclos Métricos, Formas y Cadencias (Talas, Yatis, Mukthayi)</div>
+                        <div class="glossary-meaning">Compases largos y asimétricos (5, 7, 8 tiempos), formas geométricas y cadencias triples de resolución al Tiempo 1.</div>
+                        <div class="glossary-use">Integra todas las herramientas en estructuras musicales completas.</div>
                     </div>
                 </div>
             </div>
 
             <div class="help-section" style="margin-bottom:0;">
-                <h3 class="help-section-title">3. Atajos de Teclado</h3>
+                <h3 class="help-section-title">3. Atajos de Teclado (Shortcuts)</h3>
                 <table class="kbd-table">
                     <tbody>
                         <tr><td><kbd>Espacio</kbd></td><td>Iniciar / Detener el metrónomo</td></tr>
                         <tr><td><kbd>T</kbd></td><td>Tap Tempo (promedia de 2 a 4 golpes)</td></tr>
+                        <tr><td><kbd>P</kbd></td><td>Golpear Pad de Precisión (medición en ms)</td></tr>
+                        <tr><td><kbd>R</kbd></td><td>Insertar Silencios Aleatorios en las notas del ejercicio actual</td></tr>
                         <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Subir / Bajar 1 BPM (+<kbd>Shift</kbd> = ±5 BPM)</td></tr>
                         <tr><td><kbd>A</kbd> / <kbd>B</kbd></td><td>Cambiar entre Pista A y Pista B</td></tr>
+                        <tr><td><kbd>D</kbd></td><td>Alternar Vista Dual (cuando Pista B está activa)</td></tr>
+                        <tr><td><kbd>C</kbd></td><td>Activar / Desactivar Cursor Visual</td></tr>
                         <tr><td><kbd>F</kbd></td><td>Alternar Modo Foco / Partitura</td></tr>
                         <tr><td><kbd>L</kbd></td><td>Bloquear / Desbloquear edición</td></tr>
-                        <tr><td><kbd>Esc</kbd></td><td>Cerrar ventanas emergentes</td></tr>
+                        <tr><td><kbd>Esc</kbd></td><td>Cerrar guía, ventana emergente o tutorial</td></tr>
                     </tbody>
                 </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- =======================================================================
+         MODAL 5: GUÍA DINÁMICA DE RECURSOS DE ENTRENAMIENTO
+         ======================================================================= -->
+    <div id="resource-help-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="resource-help-title">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div>
+                    <h2 id="resource-help-title" class="modal-title">Guía del Recurso</h2>
+                    <p id="resource-help-subtitle" style="font-size:12px; color:var(--text-muted);"></p>
+                </div>
+                <button type="button" id="btn-close-resource-help" class="modal-close" aria-label="Cerrar">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div id="resource-help-body"></div>
+        </div>
+    </div>
+
+    <!-- =======================================================================
+         MODAL 6: AUTOEVALUACIÓN DE PRÁCTICA GUIADA
+         ======================================================================= -->
+    <div id="eval-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="eval-modal-title">
+        <div class="modal-box" style="max-width:600px;">
+            <div class="modal-header">
+                <div>
+                    <h2 id="eval-modal-title" class="modal-title">Autoevaluación de Sesión</h2>
+                    <p id="eval-exercise-name" style="font-size:12px; color:var(--text-muted);"></p>
+                </div>
+                <button type="button" id="btn-close-eval" class="modal-close" aria-label="Cerrar">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+
+            <div style="font-size:12px; font-weight:800; color:var(--text-secondary);">1. ¿Cómo sentiste el dominio de este ejercicio?</div>
+            <div id="eval-rating-group" class="eval-options-grid">
+                <button type="button" class="eval-rating-btn" data-rating="low">
+                    <span style="font-size:20px;">🔴</span>
+                    <span>En proceso</span>
+                    <span style="font-size:10px; font-weight:600; color:var(--text-muted);">Bajar tempo y reforzar</span>
+                </button>
+                <button type="button" class="eval-rating-btn" data-rating="mid">
+                    <span style="font-size:20px;">🟡</span>
+                    <span>Estable con guía</span>
+                    <span style="font-size:10px; font-weight:600; color:var(--text-muted);">Probar con Silencios / +BPM</span>
+                </button>
+                <button type="button" class="eval-rating-btn" data-rating="high">
+                    <span style="font-size:20px;">🟢</span>
+                    <span>Dominado</span>
+                    <span style="font-size:10px; font-weight:600; color:var(--text-muted);">Registrar logro y avanzar</span>
+                </button>
+            </div>
+
+            <div style="font-size:12px; font-weight:800; color:var(--text-secondary); margin-bottom:6px;">2. Verificación de calidad rítmica:</div>
+            <div class="eval-checklist">
+                <label class="eval-check-item"><input type="checkbox" id="eval-chk-solkattu" /> <span>Recité el Solkattu / figuras con precisión sin acelerar en subdivisiones impares.</span></label>
+                <label class="eval-check-item"><input type="checkbox" id="eval-chk-pulse" /> <span>Mantuve el pulso o Kriya estable en la mano durante todo el ciclo.</span></label>
+                <label class="eval-check-item"><input type="checkbox" id="eval-chk-silence" /> <span>Sostuve el pulso al menos 1 compás en silencio (o sin guía de Pista B) aterrizando en el Tiempo 1.</span></label>
+            </div>
+
+            <div id="eval-advice-box" class="eval-advice-box hidden"></div>
+
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+                <button type="button" id="btn-eval-cancel" class="mini-btn">Cancelar</button>
+                <button type="button" id="btn-eval-submit" class="btn-emerald">Guardar y Aplicar Recomendación</button>
             </div>
         </div>
     </div>

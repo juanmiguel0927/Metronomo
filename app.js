@@ -89,13 +89,24 @@
     function buildCycleBeats(numBeats, gati, jathi) {
         const beats = [];
         let globalIdx = 0;
+        // Regla especial Solkattu para Jathi 7 según Gati:
+        // Tisra (3 o 6) = var 0 (Ta-Ki-Da-Ta-Ke-Di-Mi), Chatusra (4) = var 1 (Ta-Ke-Di-Mi-Ta-Ki-Da), Khanda (5) = var 2 (Ta-Di-Ghi-Na-Ton-Ta-Ka)
+        const jathi7Var = jathi === 7 ? (gati === 4 ? 1 : gati === 5 ? 2 : 0) : 0;
+
         for (let b = 0; b < numBeats; b++) {
             const states = [];
+            const variants = {};
             for (let s = 0; s < gati; s++) {
-                states.push(globalIdx % jathi === 0 ? 2 : 1);
+                const isAcc = globalIdx % jathi === 0;
+                states.push(isAcc ? 2 : 1);
+                if (isAcc && jathi === 7 && jathi7Var > 0) {
+                    variants[s] = jathi7Var;
+                }
                 globalIdx++;
             }
-            beats.push(createSimpleBeat(gati, states));
+            const beat = createSimpleBeat(gati, states);
+            beat.syllableVariants = variants;
+            beats.push(beat);
         }
         return beats;
     }
@@ -593,18 +604,163 @@
         {
             id: 'poly-7-4',
             level: 3,
-            levelLabel: 'Nivel 3 · Polirritmia',
-            title: 'Ciclo 7:4 — Misra Gati / Chatusra Jathi',
-            source: 'Polirritmia Avanzada',
+            levelLabel: 'Nivel 3 · Polirritmia & Jathis',
+            title: 'Ciclo 7:4 — Misra Gati / Jathi 4',
+            source: 'Tabla Completa de Jathis',
             bpm: 42,
             beatsPerBar: 4,
             trackBEnabled: true,
             trackBMode: 'poly',
             trackBBeats: 7,
-            desc: '4 pulsos en septillos (28 matras) agrupados de 4 en 4 (Ta-Ke-Di-Mi × 7). Polirritmo avanzado 7 contra 4.',
+            desc: '4 pulsos en septillos (28 matras) agrupados de 4 en 4 (Ta-Ke-Di-Mi × 7). Polirritmo 7 contra 4.',
             method: '1) Comienza a 40-44 BPM. 2) Canta Ta-Ke-Di-Mi siete veces manteniendo los 4 pulsos en la mano. 3) Silencia Pista B gradualmente.',
             buildA: () => buildCycleBeats(4, 7, 4),
             buildB: () => buildPulseTrack(7)
+        },
+        // --- JATHIS COMPLETOS RESTANTES (15/15) ---
+        {
+            id: 'jathi-tisra-5',
+            level: 3,
+            levelLabel: 'Nivel 3 · Polirritmia & Jathis',
+            title: 'Tisra (3) · Jathi 5 (3 acentos en 5 tiempos)',
+            source: 'Tabla Completa de Jathis',
+            bpm: 56,
+            beatsPerBar: 5,
+            trackBEnabled: true,
+            trackBMode: 'poly',
+            trackBBeats: 3,
+            desc: '5 pulsos en tresillo (15 matras) acentuados cada 5 (Ta-Di-Ghi-Na-Ton × 3). Relación 3:5.',
+            method: '1) Canta Ta-Di-Ghi-Na-Ton tres veces exactas sobre 5 tiempos en tresillo. 2) No acentúes los tiempos intermedios, solo los 3 inicios de Jathi 5.',
+            buildA: () => buildCycleBeats(5, 3, 5),
+            buildB: () => buildPulseTrack(3)
+        },
+        {
+            id: 'jathi-tisra-7',
+            level: 3,
+            levelLabel: 'Nivel 3 · Polirritmia & Jathis',
+            title: 'Tisra (3) · Jathi 7 (3 acentos en 7 tiempos)',
+            source: 'Tabla Completa de Jathis',
+            bpm: 54,
+            beatsPerBar: 7,
+            trackBEnabled: true,
+            trackBMode: 'poly',
+            trackBBeats: 3,
+            desc: '7 pulsos en tresillo (21 matras) acentuados cada 7 (Ta-Ki-Da-Ta-Ke-Di-Mi × 3). Relación 3:7.',
+            method: '1) Usa la sílaba de Jathi 7 para Tisra: Ta-Ki-Da-Ta-Ke-Di-Mi (3+4) repetida 3 veces hasta resolver en el Tiempo 1.',
+            buildA: () => buildCycleBeats(7, 3, 7),
+            buildB: () => buildPulseTrack(3)
+        },
+        {
+            id: 'jathi-chatusra-5',
+            level: 3,
+            levelLabel: 'Nivel 3 · Polirritmia & Jathis',
+            title: 'Chatusra (4) · Jathi 5 (4 acentos en 5 tiempos)',
+            source: 'Tabla Completa de Jathis',
+            bpm: 56,
+            beatsPerBar: 5,
+            trackBEnabled: true,
+            trackBMode: 'poly',
+            trackBBeats: 4,
+            desc: '5 pulsos en semicorcheas (20 matras) acentuados cada 5 (Ta-Di-Ghi-Na-Ton × 4). Relación 4:5.',
+            method: '1) Canta Ta-Di-Ghi-Na-Ton cuatro veces exactas sobre 5 tiempos. 2) Visualiza cómo cada acento se desplaza 1 semicorchea.',
+            buildA: () => buildCycleBeats(5, 4, 5),
+            buildB: () => buildPulseTrack(4)
+        },
+        {
+            id: 'jathi-chatusra-7',
+            level: 3,
+            levelLabel: 'Nivel 3 · Polirritmia & Jathis',
+            title: 'Chatusra (4) · Jathi 7 (4 acentos en 7 tiempos)',
+            source: 'Tabla Completa de Jathis',
+            bpm: 52,
+            beatsPerBar: 7,
+            trackBEnabled: true,
+            trackBMode: 'poly',
+            trackBBeats: 4,
+            desc: '7 pulsos en semicorcheas (28 matras) acentuados cada 7 (Ta-Ke-Di-Mi-Ta-Ki-Da × 4). Relación 4:7.',
+            method: '1) Regla de Jathi 7 en Chatusra: usa Ta-Ke-Di-Mi-Ta-Ki-Da (4+3) repetida 4 veces exactas sobre 7 tiempos.',
+            buildA: () => buildCycleBeats(7, 4, 7),
+            buildB: () => buildPulseTrack(4)
+        },
+        {
+            id: 'jathi-khanda-7',
+            level: 3,
+            levelLabel: 'Nivel 3 · Polirritmia & Jathis',
+            title: 'Khanda (5) · Jathi 7 (5 acentos en 7 tiempos)',
+            source: 'Tabla Completa de Jathis',
+            bpm: 44,
+            beatsPerBar: 7,
+            trackBEnabled: true,
+            trackBMode: 'poly',
+            trackBBeats: 5,
+            desc: '7 pulsos en quintillos (35 matras) acentuados cada 7 (Ta-Di-Ghi-Na-Ton-Ta-Ka × 5). Relación 5:7.',
+            method: '1) Regla de Jathi 7 en Khanda: usa Ta-Di-Ghi-Na-Ton-Ta-Ka (5+2) cinco veces exactas sobre 7 tiempos en Vilamba Laya.',
+            buildA: () => buildCycleBeats(7, 5, 7),
+            buildB: () => buildPulseTrack(5)
+        },
+        {
+            id: 'jathi-misra-5',
+            level: 3,
+            levelLabel: 'Nivel 3 · Polirritmia & Jathis',
+            title: 'Misra (7) · Jathi 5 (7 acentos en 5 tiempos)',
+            source: 'Tabla Completa de Jathis',
+            bpm: 42,
+            beatsPerBar: 5,
+            trackBEnabled: true,
+            trackBMode: 'poly',
+            trackBBeats: 7,
+            desc: '5 pulsos en septillos (35 matras) acentuados cada 5 (Ta-Di-Ghi-Na-Ton × 7). Polirritmo 7:5.',
+            method: '1) Mantén 7 matras constantes por pulso y canta Ta-Di-Ghi-Na-Ton siete veces exactas hasta resolver en el Tiempo 1.',
+            buildA: () => buildCycleBeats(5, 7, 5),
+            buildB: () => buildPulseTrack(7)
+        },
+        {
+            id: 'jathi-tisra2-4',
+            level: 3,
+            levelLabel: 'Nivel 3 · Polirritmia & Jathis',
+            title: 'Tisra 2ª Vel. (6) · Jathi 4 (6 acentos en 4 tiempos)',
+            source: 'Tabla Completa de Jathis',
+            bpm: 46,
+            beatsPerBar: 4,
+            trackBEnabled: true,
+            trackBMode: 'poly',
+            trackBBeats: 6,
+            desc: '4 pulsos en seisillos (24 matras) acentuados cada 4 (Ta-Ke-Di-Mi × 6). Relación 6:4 (3:2 en doble velocidad).',
+            method: '1) Canta Ta-Ke-Di-Mi seis veces sobre 4 tiempos en seisillo. 2) Observa que resuelve cada 2 tiempos (3 acentos por cada 2 pulsos).',
+            buildA: () => buildCycleBeats(4, 6, 4),
+            buildB: () => buildPulseTrack(6)
+        },
+        {
+            id: 'jathi-tisra2-5',
+            level: 3,
+            levelLabel: 'Nivel 3 · Polirritmia & Jathis',
+            title: 'Tisra 2ª Vel. (6) · Jathi 5 (6 acentos en 5 tiempos)',
+            source: 'Tabla Completa de Jathis',
+            bpm: 44,
+            beatsPerBar: 5,
+            trackBEnabled: true,
+            trackBMode: 'poly',
+            trackBBeats: 6,
+            desc: '5 pulsos en seisillos (30 matras) acentuados cada 5 (Ta-Di-Ghi-Na-Ton × 6). Polirritmo 6:5.',
+            method: '1) Canta Ta-Di-Ghi-Na-Ton seis veces exactas sobre 5 tiempos en seisillo sin acentuar el pulso.',
+            buildA: () => buildCycleBeats(5, 6, 5),
+            buildB: () => buildPulseTrack(6)
+        },
+        {
+            id: 'jathi-tisra2-7',
+            level: 3,
+            levelLabel: 'Nivel 3 · Polirritmia & Jathis',
+            title: 'Tisra 2ª Vel. (6) · Jathi 7 (6 acentos en 7 tiempos)',
+            source: 'Tabla Completa de Jathis',
+            bpm: 42,
+            beatsPerBar: 7,
+            trackBEnabled: true,
+            trackBMode: 'poly',
+            trackBBeats: 6,
+            desc: '7 pulsos en seisillos (42 matras) acentuados cada 7 (Ta-Ki-Da-Ta-Ke-Di-Mi × 6). Polirritmo 6:7.',
+            method: '1) Canta Ta-Ki-Da-Ta-Ke-Di-Mi seis veces sobre 7 tiempos en seisillo manteniendo flujo ternario doble.',
+            buildA: () => buildCycleBeats(7, 6, 7),
+            buildB: () => buildPulseTrack(6)
         },
 
         // --- NIVEL 4: POLIPULSOS VERTICALES / DÚOS (5) ---
@@ -1079,6 +1235,12 @@
             name: 'Rutina Talas y Ciclos Anidados',
             barsPerItem: 4,
             items: ['tala-adi', 'tala-misra-chapu', 'tala-khanda-chapu', 'nadai-4-3-tisra']
+        },
+        {
+            id: 'rt-tani',
+            name: 'Tani Avartanam Completo (Solo Rítmico Progresivo)',
+            barsPerItem: 4,
+            items: ['tala-adi', 'gati-alt', 'jathi-chatusra-5', 'jathi-bhedam', 'anuloma-chatusra', 'yati-srotovaha', 'cadence-mukthayi']
         }
     ];
 
@@ -1096,8 +1258,10 @@
         partitionMode: false,
         partitionMeterBeats: null,
         trackBEnabled: false,
+        trackBAutoMode: true,
         trackBMode: 'sync', // 'sync' | 'polymeter' | 'poly'
         trackBBeats: 3,
+        kriyaLabels: null, // Array de gestos Kriya cuando se carga un Tala Suladi
         activeTrack: 'A',
         dualView: false,
         selectedBeatIndex: 0,
@@ -1143,10 +1307,28 @@
     let progress = {
         mastered: {},
         maxBpm: {},
+        evals: {},
         totalMinutes: 0,
         todayMinutes: 0,
-        todayDate: new Date().toISOString().slice(0, 10)
+        todayDate: new Date().toISOString().slice(0, 10),
+        streakDays: 0,
+        lastStudyDate: ''
     };
+
+    // Plan de Práctica Guiada Progresiva (estrictamente desde Nivel 1 hasta Nivel 7)
+    const GUIDED_STAGES = [
+        { id: 1, name: 'Nivel 1 · Subdivisiones (Gatis)',           targetBpm: 58, items: ['gati-ladder', 'gati-alt', 'gati-odd-even'] },
+        { id: 2, name: 'Nivel 2 · Particiones con Puntillos',       targetBpm: 56, items: ['part-chatusra', 'part-khanda', 'part-misra'] },
+        { id: 3, name: 'Nivel 3 · Polirritmia (Jathis)',            targetBpm: 54, items: ['poly-3-2', 'poly-3-4', 'poly-4-3', 'jathi-chatusra-5', 'poly-5-4', 'poly-7-4'] },
+        { id: 4, name: 'Nivel 4 · Polipulsos Verticales',           targetBpm: 48, items: ['duo-5-3-2', 'duo-4-5-3', 'duo-3-5-4', 'duo-7-4-3'] },
+        { id: 5, name: 'Nivel 5 · Fraseo Asimétrico (Jathi Bhedam)',targetBpm: 54, items: ['mixed-12345', 'mixed-pyramid', 'jathi-bhedam-tisra', 'jathi-bhedam'] },
+        { id: 6, name: 'Nivel 6 · Velocidades (Anuloma / Nadai)',   targetBpm: 50, items: ['anuloma-chatusra', 'anuloma-khanda', 'nadai-4-3-tisra', 'wheels-15-2'] },
+        { id: 7, name: 'Nivel 7 · Ciclos y Cadencias (Talas/Yatis)',targetBpm: 62, items: ['tala-adi', 'tala-misra-chapu', 'tala-khanda-chapu', 'yati-srotovaha', 'cadence-mukthayi'] }
+    ];
+
+    let guidedSessionActive = false;
+    let selectedEvalRating = null;
+    let preRestSnapshotA = null;
 
     // Estado de Rutina Activa (Playlist)
     let activeRoutine = null; // { name, items: string[], barsPerItem: number, currentIndex: number, barsInCurrent: number }
@@ -1269,14 +1451,15 @@
             if (!raw) return;
             const parsed = JSON.parse(raw);
 
-            if (parsed.beatsPerBar) state.beatsPerBar = clamp(parsed.beatsPerBar, 1, 16);
+            if (parsed.beatsPerBar) state.beatsPerBar = clamp(parsed.beatsPerBar, 1, 29);
             if (parsed.selectedMeter) state.selectedMeter = parsed.selectedMeter;
             if (parsed.timeSigNum) state.timeSigNum = parsed.timeSigNum;
             if (parsed.timeSigDen) state.timeSigDen = parsed.timeSigDen;
             if (parsed.abbrTimeSig !== undefined) state.abbrTimeSig = !!parsed.abbrTimeSig;
             if (parsed.partitionMode !== undefined) state.partitionMode = !!parsed.partitionMode;
             if (parsed.partitionMeterBeats !== undefined) state.partitionMeterBeats = parsed.partitionMeterBeats;
-            if (parsed.trackBBeats) state.trackBBeats = clamp(parsed.trackBBeats, 1, 16);
+            if (parsed.trackBBeats) state.trackBBeats = clamp(parsed.trackBBeats, 1, 29);
+            if (parsed.trackBAutoMode !== undefined) state.trackBAutoMode = !!parsed.trackBAutoMode;
             if (parsed.trackBMode === 'poly' || parsed.trackBMode === 'polymeter' || parsed.trackBMode === 'sync') {
                 state.trackBMode = parsed.trackBMode;
             }
@@ -1358,7 +1541,10 @@
                 const p = JSON.parse(raw);
                 progress.mastered = p.mastered || {};
                 progress.maxBpm = p.maxBpm || {};
+                progress.evals = p.evals || {};
                 progress.totalMinutes = Number(p.totalMinutes) || 0;
+                progress.streakDays = Number(p.streakDays) || 0;
+                progress.lastStudyDate = p.lastStudyDate || '';
                 const today = new Date().toISOString().slice(0, 10);
                 if (p.todayDate === today) {
                     progress.todayMinutes = Number(p.todayMinutes) || 0;
@@ -1419,6 +1605,10 @@
         btnTourPrev: $('btn-tour-prev'),
         btnTourNext: $('btn-tour-next'),
         // Banners
+        guidedBanner: $('guided-banner'),
+        guidedBannerText: $('guided-banner-text'),
+        btnOpenEval: $('btn-open-eval'),
+        btnGuidedStop: $('btn-guided-stop'),
         routineBanner: $('routine-banner'),
         routineBannerText: $('routine-banner-text'),
         btnRoutineNext: $('btn-routine-next'),
@@ -1439,6 +1629,8 @@
         systemCuePill: $('system-cue-pill'),
         btnZoomOut: $('btn-zoom-out'),
         btnZoomIn: $('btn-zoom-in'),
+        btnQuickRests: $('btn-quick-rests'),
+        btnQuickRestore: $('btn-quick-restore'),
         btnTogglePad: $('btn-toggle-pad'),
         cardPrecision: $('card-precision'),
         btnDualView: $('btn-dual-view'),
@@ -1513,6 +1705,8 @@
         silencePlayInput: $('silence-play-bars'),
         silenceMuteInput: $('silence-mute-bars'),
         toggleSilenceRandom: $('toggle-silence-random'),
+        btnRandomNoteRests: $('btn-random-note-rests'),
+        btnRestoreNoteRests: $('btn-restore-note-rests'),
         toggleSpeedTrainer: $('toggle-speed-trainer'),
         speedConfig: $('speed-config'),
         speedStepInput: $('speed-step-bpm'),
@@ -1537,11 +1731,50 @@
         progressText: $('progress-text'),
         progressTimeText: $('progress-time-text'),
         progressBarFill: $('progress-bar-fill'),
+        guidedNextSummary: $('guided-next-summary'),
+        guidedStagesGrid: $('guided-stages-grid'),
+        btnStartGuided: $('btn-start-guided'),
         curriculumFilters: $('curriculum-filters'),
         curriculumGrid: $('curriculum-grid'),
         partDivSelect: $('part-div-select'),
         partSetsRow: $('part-sets-row'),
         btnPartRandom: $('btn-part-random'),
+        jathiGatiA: $('jathi-gati-a'),
+        jathiValA: $('jathi-val-a'),
+        btnLoadSingleJathi: $('btn-load-single-jathi'),
+        jathiGatiB: $('jathi-gati-b'),
+        jathiValB: $('jathi-val-b'),
+        btnLoadVerticalJathi: $('btn-load-vertical-jathi'),
+        resourceHelpModal: $('resource-help-modal'),
+        resourceHelpTitle: $('resource-help-title'),
+        resourceHelpSubtitle: $('resource-help-subtitle'),
+        resourceHelpBody: $('resource-help-body'),
+        btnCloseResourceHelp: $('btn-close-resource-help'),
+        evalModal: $('eval-modal'),
+        evalExerciseName: $('eval-exercise-name'),
+        evalRatingGroup: $('eval-rating-group'),
+        evalChkSolkattu: $('eval-chk-solkattu'),
+        evalChkPulse: $('eval-chk-pulse'),
+        evalChkSilence: $('eval-chk-silence'),
+        evalAdviceBox: $('eval-advice-box'),
+        btnCloseEval: $('btn-close-eval'),
+        btnEvalCancel: $('btn-eval-cancel'),
+        btnEvalSubmit: $('btn-eval-submit'),
+        // Laboratorio Avanzado (35 Talas, Mukthayi, 6 Yatis, Trikala, Atita/Anagata)
+        talaFamily: $('tala-family'),
+        talaJathi: $('tala-jathi'),
+        talaGati: $('tala-gati'),
+        btnLoadTala35: $('btn-load-tala35'),
+        mukBeats: $('muk-beats'),
+        mukGati: $('muk-gati'),
+        mukPhrase: $('muk-phrase'),
+        mukGap: $('muk-gap'),
+        btnCalcMukthayi: $('btn-calc-mukthayi'),
+        yatiType: $('yati-type'),
+        btnLoadYati: $('btn-load-yati'),
+        btnLoadTrikala: $('btn-load-trikala'),
+        btnLoadAtita: $('btn-load-atita'),
+        btnLoadAnagata: $('btn-load-anagata'),
         randCategory: $('rand-category'),
         randBeats: $('rand-beats'),
         randDifficulty: $('rand-difficulty'),
@@ -2155,6 +2388,36 @@
             const loop = getLoopBounds();
             if (currentBeatA < loop.start || currentBeatA > loop.end) currentBeatA = loop.start;
 
+            // En Modo Particiones con compás activo, el Entrenador de Silencios cuenta por compás real (ej. cada 4 tiempos)
+            const isSilenceMeasureStart =
+                state.partitionMode && state.partitionMeterBeats
+                    ? currentBeatA % state.partitionMeterBeats === 0
+                    : currentBeatA === loop.start;
+
+            if (isSilenceMeasureStart) {
+                if (state.silenceOn) {
+                    const silenceBarIdx =
+                        state.partitionMode && state.partitionMeterBeats
+                            ? Math.floor(totalBeatCount / state.partitionMeterBeats) + 1
+                            : barCounter + (currentBeatA === loop.start ? 1 : 0);
+                    if (state.silenceRandomMode) {
+                        currentBarMuted = silenceBarIdx > 1 && Math.random() < 0.4;
+                    } else {
+                        const playB = Math.max(1, state.silencePlayBars || 3);
+                        const muteB = Math.max(1, state.silenceMuteBars || 1);
+                        const pos = (silenceBarIdx - 1) % (playB + muteB);
+                        currentBarMuted = pos >= playB;
+                    }
+                    const capturedMuted = currentBarMuted;
+                    const capturedBarNum = silenceBarIdx;
+                    scheduleVisualCallback(nextBeatTimeA, () => {
+                        updateSilenceAlertUI(capturedMuted, capturedBarNum);
+                    });
+                } else {
+                    currentBarMuted = false;
+                }
+            }
+
             if (currentBeatA === loop.start) {
                 barCounter++;
 
@@ -2198,25 +2461,6 @@
                     const capturedBar = barCounter;
                     scheduleVisualCallback(nextBeatTimeA, () => updateSpeedAlertUI(capturedBar));
                 }
-
-                // Entrenador de Silencios
-                if (state.silenceOn) {
-                    if (state.silenceRandomMode) {
-                        currentBarMuted = barCounter > 1 && Math.random() < 0.35;
-                    } else {
-                        const cycle = state.silencePlayBars + state.silenceMuteBars;
-                        const pos = (barCounter - 1) % cycle;
-                        currentBarMuted = pos >= state.silencePlayBars;
-                    }
-                } else {
-                    currentBarMuted = false;
-                }
-
-                const capturedMuted = currentBarMuted;
-                const capturedBarNum = barCounter;
-                scheduleVisualCallback(nextBeatTimeA, () => {
-                    updateSilenceAlertUI(capturedMuted, capturedBarNum);
-                });
 
                 // Polirritmia Independiente Pista B
                 if (state.trackBEnabled && state.trackBMode === 'poly') {
@@ -2452,6 +2696,32 @@
         return map;
     }
 
+    // Dibuja silencios musicales en SVG vectorial (100% nítidos en Android, iOS, Windows y PDF sin depender de fuentes Unicode)
+    function drawVectorRest(id, cx, staffY, beams, dots, color) {
+        let html = `<g id="${id}" style="pointer-events:none;">`;
+        if (beams === 0) {
+            // Silencio de negra tradicional (rayo curvo)
+            html += `<path d="M ${cx - 3} ${staffY - 14} L ${cx + 4} ${staffY - 5} L ${cx - 3} ${staffY + 2} C ${cx + 4} ${staffY + 5}, ${cx + 4} ${staffY + 12}, ${cx - 2} ${staffY + 14}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />`;
+        } else {
+            // Silencio de corchea (1), semicorchea (2) o fusa (3)
+            const count = Math.min(3, beams);
+            const topY = staffY - 10;
+            const botY = staffY + 12;
+            html += `<line x1="${cx + 4}" y1="${topY}" x2="${cx - 3}" y2="${botY}" stroke="${color}" stroke-width="2.1" stroke-linecap="round" />`;
+            for (let f = 0; f < count; f++) {
+                const fy = topY + f * 6.5;
+                const fx = cx + 4 - f * 2.1;
+                html += `<circle cx="${fx - 6.5}" cy="${fy + 1.5}" r="2.6" fill="${color}" />`;
+                html += `<path d="M ${fx - 6} ${fy + 3} Q ${fx - 1} ${fy + 4.5} ${fx} ${fy}" fill="none" stroke="${color}" stroke-width="1.9" stroke-linecap="round" />`;
+            }
+        }
+        for (let d = 0; d < dots; d++) {
+            html += `<circle cx="${cx + 10 + d * 5}" cy="${staffY - 4}" r="2.1" fill="${color}" />`;
+        }
+        html += `</g>`;
+        return html;
+    }
+
     function drawBeatInRect(beat, bIdx, trackKey, x, yOffset, bw, solkattuMap, palette, rowIdx, totalRows, showSelection) {
         const isTrackB = trackKey === 'B';
         const isSelected = showSelection && state.activeTrack === trackKey && bIdx === state.selectedBeatIndex;
@@ -2496,6 +2766,11 @@
         } else {
             html += `<rect x="${x + 7}" y="${yOffset + 12}" width="22" height="16" rx="4" fill="${badgeBg}" />`;
             html += `<text x="${x + 18}" y="${yOffset + 23.5}" text-anchor="middle" font-size="10" font-weight="800" fill="${labelColor}">${displayBeatNum}</text>`;
+        }
+
+        // Guía visual de Kriya (gesto de mano) cuando hay un Tala Suladi activo
+        if (trackKey === 'A' && Array.isArray(state.kriyaLabels) && state.kriyaLabels[bIdx]) {
+            html += `<text x="${x + bw - 8}" y="${yOffset + 23}" text-anchor="end" font-size="9" font-weight="800" fill="#8b5cf6">${state.kriyaLabels[bIdx]}</text>`;
         }
 
         const innerPad = Math.min(20, bw * 0.12);
@@ -2722,15 +2997,11 @@
 
         const fontSizeSol = totalNotes >= 8 ? 9 : totalNotes >= 6 ? 10 : 11;
 
-        // Dibujar figuras tradicionales consolidadas, silencios tradicionales, puntillos, ligaduras reales y sílabas Solkattu
+        // Dibujar figuras tradicionales consolidadas, silencios vectoriales, puntillos, ligaduras reales y sílabas Solkattu
         visualEvents.forEach((ev) => {
             const { cx, gIdx: noteG } = ev;
             if (ev.type === 'rest') {
-                const restGlyph = ev.beams === 0 ? '𝄽' : ev.beams === 1 ? '𝄾' : ev.beams === 2 ? '𝄿' : '𝅀';
-                html += `<text id="svg-note-${trackKey}-${bIdx}-${noteG}" x="${cx}" y="${staffY + 7}" text-anchor="middle" font-size="${ev.beams === 0 ? 24 : 21}" font-weight="900" fill="${palette.mutedText}" style="pointer-events:none;">${restGlyph}</text>`;
-                for (let d = 0; d < ev.dots; d++) {
-                    html += `<circle cx="${cx + 10 + d * 5}" cy="${staffY - 4}" r="2.0" fill="${palette.mutedText}" style="pointer-events:none;" />`;
-                }
+                html += drawVectorRest(`svg-note-${trackKey}-${bIdx}-${noteG}`, cx, staffY, ev.beams, ev.dots, palette.mutedText);
                 return;
             }
 
@@ -3250,16 +3521,27 @@
     function updateSilenceAlertUI(isMuted, barNum) {
         if (!state.silenceOn) {
             dom.trainerAlert.classList.add('hidden');
+            if (dom.svgWrapper) dom.svgWrapper.style.opacity = '1';
             return;
         }
         dom.trainerAlert.classList.remove('hidden');
+        if (!isPlaying) {
+            const modeTxt = state.silenceRandomMode
+                ? 'Compases mudos aleatorios'
+                : `${state.silencePlayBars} comp. activos / ${state.silenceMuteBars} mudo(s)`;
+            dom.trainerAlert.textContent = `🔇 ENTRENADOR DE SILENCIOS ACTIVO (${modeTxt}) — Pulsa INICIAR`;
+            if (dom.svgWrapper) dom.svgWrapper.style.opacity = '1';
+            return;
+        }
         if (isMuted) {
             dom.trainerAlert.textContent = `🔇 COMPÁS ${barNum}: SILENCIO ACTIVO — MANTÉN TU PULSO INTERNO`;
+            if (dom.svgWrapper) dom.svgWrapper.style.opacity = '0.45';
         } else {
             const modeTxt = state.silenceRandomMode
                 ? 'Modo Aleatorio'
                 : `${state.silencePlayBars} activos / ${state.silenceMuteBars} mudo`;
             dom.trainerAlert.textContent = `🔊 COMPÁS ${barNum}: AUDIO ACTIVO (${modeTxt})`;
+            if (dom.svgWrapper) dom.svgWrapper.style.opacity = '1';
         }
     }
 
@@ -3451,7 +3733,9 @@
         if (dom.toggleAbbrSig) dom.toggleAbbrSig.checked = state.abbrTimeSig;
         dom.beatsDisplay.textContent = state.beatsPerBar;
         dom.beatsBDisplay.textContent = state.trackBBeats;
-        if (dom.selectTrackBMode) dom.selectTrackBMode.value = state.trackBMode;
+        if (dom.selectTrackBMode) {
+            dom.selectTrackBMode.value = state.trackBAutoMode ? 'auto' : state.trackBMode;
+        }
 
         dom.volASlider.value = state.volA;
         dom.volBSlider.value = state.volB;
@@ -3488,6 +3772,7 @@
         dom.silencePlayInput.value = state.silencePlayBars;
         dom.silenceMuteInput.value = state.silenceMuteBars;
         dom.toggleSilenceRandom.checked = state.silenceRandomMode;
+        if (!isPlaying) updateSilenceAlertUI(false, 0);
 
         dom.toggleSpeedTrainer.checked = state.speedTrainerOn;
         dom.speedConfig.classList.toggle('hidden', !state.speedTrainerOn);
@@ -3593,9 +3878,12 @@
         state.timeSigDen = 4;
         state.partitionMode = false;
         state.partitionMeterBeats = null;
+        state.kriyaLabels = null;
         state.currentBPM = lesson.bpm;
         state.trackBEnabled = lesson.trackBEnabled;
-        state.trackBMode = lesson.trackBMode;
+        if (state.trackBAutoMode) {
+            state.trackBMode = lesson.trackBMode;
+        }
         state.trackBBeats = lesson.trackBBeats;
         state.activeTrack = 'A';
         state.selectedBeatIndex = 0;
@@ -3706,25 +3994,754 @@
         closeAllModals();
     }
 
+    const GATI_NAMES = { 3: 'Tisra (3)', 4: 'Chatusra (4)', 5: 'Khanda (5)', 6: 'Tisra 2ª Vel. (6)', 7: 'Misra (7)' };
+
+    function loadSingleJathi(gati, jathi) {
+        if (gati === jathi) {
+            alert('Un Jathi siempre usa un número distinto al Gati (por ejemplo, Chatusra 4 con Jathi 3, 5 o 7).');
+            return;
+        }
+        if (isPlaying) stopMetronome();
+        activeRoutine = null;
+
+        state.beatsPerBar = jathi;
+        state.selectedMeter = 'custom';
+        state.timeSigNum = jathi;
+        state.timeSigDen = 4;
+        state.partitionMode = false;
+        state.partitionMeterBeats = null;
+        state.currentBPM = gati >= 6 ? 42 : gati === 5 ? 46 : 52;
+        state.trackBEnabled = true;
+        state.trackBMode = 'poly';
+        state.trackBBeats = gati;
+        state.dualView = true;
+        state.activeTrack = 'A';
+        state.selectedBeatIndex = 0;
+        state.tracks.A = buildCycleBeats(jathi, gati, jathi);
+        state.tracks.B = buildPulseTrack(gati);
+
+        const gName = GATI_NAMES[gati] || `Gati ${gati}`;
+        dynamicLesson = {
+            id: '__random__',
+            levelLabel: 'Explorador de Jathis',
+            title: `${gName} · Jathi ${jathi} (${gati} acentos en ${jathi} tiempos)`,
+            source: `Regla Gati = ${gati} acentos · Jathi = ${jathi} tiempos (${gati * jathi} matras)`,
+            desc: `${jathi} pulsos subdivididos en ${gati} matras acentuados sistemáticamente cada ${jathi} matras. Pista B marca el contrapulso polirrítmico ${gati}:${jathi}.`,
+            method: `1) Canta siempre las sílabas del Jathi ${jathi} (nunca las del Gati). 2) Evita acentuar los pulsos intermedios; solo acentúa los ${gati} inicios de frase hasta resolver en el Tiempo 1.`
+        };
+        state.activeLessonId = '__random__';
+
+        syncAllUI();
+        saveState();
+        closeAllModals();
+    }
+
+    function loadVerticalJathi(gatiA, jathiA, gatiB, jathiB) {
+        if (gatiA === jathiA || gatiB === jathiB) {
+            alert('Cada capa debe usar un Jathi distinto a su Gati.');
+            return;
+        }
+        if (gatiA === gatiB && jathiA === jathiB) {
+            alert('Elige combinaciones distintas entre Pista A y Pista B para practicar una superposición vertical.');
+            return;
+        }
+        if (isPlaying) stopMetronome();
+        activeRoutine = null;
+
+        const sameJathi = jathiA === jathiB;
+        const lcmBeats = (jathiA * jathiB) / gcd(jathiA, jathiB);
+        const typeLabel =
+            gatiA === gatiB
+                ? 'Mismo Gati · Distintos Jathis'
+                : sameJathi
+                    ? 'Mismo Jathi · Distintos Gatis (Polipulso)'
+                    : 'Distinto Gati · Distinto Jathi';
+
+        state.beatsPerBar = jathiA;
+        state.selectedMeter = 'custom';
+        state.timeSigNum = jathiA;
+        state.timeSigDen = 4;
+        state.partitionMode = false;
+        state.partitionMeterBeats = null;
+        state.currentBPM = Math.max(gatiA, gatiB) >= 6 ? 42 : 46;
+        state.trackBEnabled = true;
+        state.trackBMode = sameJathi ? 'sync' : 'polymeter';
+        state.trackBBeats = jathiB;
+        state.dualView = true;
+        state.activeTrack = 'A';
+        state.selectedBeatIndex = 0;
+        state.tracks.A = buildCycleBeats(jathiA, gatiA, jathiA);
+        state.tracks.B = buildCycleBeats(jathiB, gatiB, jathiB);
+
+        const gNameA = GATI_NAMES[gatiA] || `Gati ${gatiA}`;
+        const gNameB = GATI_NAMES[gatiB] || `Gati ${gatiB}`;
+        dynamicLesson = {
+            id: '__random__',
+            levelLabel: `Vertical Jathis · ${typeLabel}`,
+            title: `${gNameA} Jathi ${jathiA}  vs  ${gNameB} Jathi ${jathiB}`,
+            source: `Resolución conjunta en ${lcmBeats} tiempos (${lcmBeats / jathiA}×A = ${lcmBeats / jathiB}×B)`,
+            desc: `Pista A ejecuta ${gNameA} Jathi ${jathiA} (${jathiA}T) y Pista B ejecuta ${gNameB} Jathi ${jathiB} (${jathiB}T) al mismo pulso. Ambas capas se reencuentran exactamente en el Tiempo 1 cada ${lcmBeats} pulsos.`,
+            method: '1) Usa el Paneo L/R (Separar L/R) con audífonos para escuchar Pista A a la izquierda y Pista B a la derecha. 2) Canta A escuchando B, y luego invierte los roles.'
+        };
+        state.activeLessonId = '__random__';
+
+        syncAllUI();
+        saveState();
+        closeAllModals();
+    }
+
+    // =========================================================================
+    // 12A. LABORATORIO AVANZADO: 35 TALAS+KRIYA, MUKTHAYI/KORVAI, 6 YATIS, TRIKALA, ATITA/ANAGATA
+    // =========================================================================
+    const SULADI_FAMILIES = {
+        dhruva:  { name: 'Dhruva',  pattern: ['L', 'D', 'L', 'L'] },
+        matya:   { name: 'Matya',   pattern: ['L', 'D', 'L'] },
+        rupaka:  { name: 'Rupaka',  pattern: ['D', 'L'] },
+        jhampa:  { name: 'Jhampa',  pattern: ['L', 'U', 'D'] },
+        triputa: { name: 'Triputa', pattern: ['L', 'D', 'D'] },
+        ata:     { name: 'Ata',     pattern: ['L', 'L', 'D', 'D'] },
+        eka:     { name: 'Eka',     pattern: ['L'] }
+    };
+    const TALA_JATHI_NAMES = { 3: 'Tisra', 4: 'Chatusra', 5: 'Khanda', 7: 'Misra', 9: 'Sankeerna' };
+
+    function loadTala35(familyKey, laghuJathi, gati) {
+        const fam = SULADI_FAMILIES[familyKey] || SULADI_FAMILIES.triputa;
+        if (isPlaying) stopMetronome();
+        activeRoutine = null;
+
+        const kriyas = [];
+        const angaSams = [];
+        const formulaParts = [];
+
+        fam.pattern.forEach((anga) => {
+            angaSams.push(kriyas.length);
+            if (anga === 'L') {
+                formulaParts.push(`L${laghuJathi}`);
+                kriyas.push('👏 Palma');
+                for (let f = 1; f < laghuJathi; f++) {
+                    kriyas.push(`👆 D${f}`);
+                }
+            } else if (anga === 'D') {
+                formulaParts.push('D2');
+                kriyas.push('👏 Palma');
+                kriyas.push('🤚 Giro');
+            } else {
+                formulaParts.push('U1');
+                kriyas.push('👏 Palma');
+            }
+        });
+
+        const totalBeats = kriyas.length;
+        const samSet = new Set(angaSams);
+
+        state.beatsPerBar = totalBeats;
+        state.selectedMeter = 'custom';
+        state.timeSigNum = totalBeats;
+        state.timeSigDen = 4;
+        state.partitionMode = false;
+        state.partitionMeterBeats = null;
+        state.kriyaLabels = kriyas;
+        state.currentBPM = gati >= 7 ? 44 : 58;
+        state.trackBEnabled = true;
+        if (state.trackBAutoMode) state.trackBMode = 'sync';
+        state.trackBBeats = totalBeats;
+        state.dualView = true;
+        state.activeTrack = 'A';
+        state.selectedBeatIndex = 0;
+
+        state.tracks.A = Array.from({ length: totalBeats }, (_, i) => {
+            const st = Array(gati).fill(1);
+            if (samSet.has(i)) st[0] = 2;
+            return createSimpleBeat(gati, st);
+        });
+        state.tracks.B = buildPulseTrack(totalBeats, angaSams);
+
+        const jName = TALA_JATHI_NAMES[laghuJathi] || String(laghuJathi);
+        const alias = familyKey === 'triputa' && laghuJathi === 4 ? ' (Adi Tala)' : '';
+        dynamicLesson = {
+            id: '__random__',
+            levelLabel: '35 Suladi Sapta Talas + Kriya',
+            title: `${jName} ${fam.name} Tala${alias} — ${totalBeats} tiempos`,
+            source: `Estructura: ${formulaParts.join(' + ')} · Gati ${gati} · Anga Sams en T${angaSams.map((x) => x + 1).join(', T')}`,
+            desc: `Ciclo completo de ${totalBeats} pulsos con guía visual de gestos Kriya (👏 Palma, 👆 Dedos, 🤚 Giro) sobre cada tiempo y Anga Sams marcados en Pista B.`,
+            method: '1) Realiza el gesto de mano (Kriya) indicado en la esquina superior derecha de cada tiempo. 2) Mantén el ciclo firme mientras cantas el Solkattu de Pista A.'
+        };
+        state.activeLessonId = '__random__';
+
+        syncAllUI();
+        saveState();
+        closeAllModals();
+    }
+
+    function loadMukthayiCalculator(beats, gati, phraseA, gapK) {
+        if (isPlaying) stopMetronome();
+        activeRoutine = null;
+
+        const cycleMatras = beats * gati;
+        const mukLen = 3 * phraseA + 2 * gapK;
+        const totalCycles = Math.max(1, Math.ceil(mukLen / cycleMatras));
+        const totalMatras = totalCycles * cycleMatras;
+        const leadIn = totalMatras - mukLen;
+
+        // Construir secuencia exacta que termina en la última matra para resolver en el Sam del siguiente compás
+        const flat = [];
+        for (let i = 0; i < leadIn; i++) flat.push(i % gati === 0 ? 1 : 0);
+        for (let rep = 0; rep < 3; rep++) {
+            for (let n = 0; n < phraseA; n++) flat.push(n === 0 ? 2 : 1);
+            if (rep < 2) {
+                for (let g = 0; g < gapK; g++) flat.push(0);
+            }
+        }
+
+        const totalBeats = clamp(totalCycles * beats, 1, 29);
+        const beatsA = [];
+        for (let b = 0; b < totalBeats; b++) {
+            const st = [];
+            for (let s = 0; s < gati; s++) {
+                const idx = b * gati + s;
+                st.push(flat[idx] !== undefined ? flat[idx] : 0);
+            }
+            beatsA.push(createSimpleBeat(gati, st));
+        }
+
+        const startBeat = Math.floor(leadIn / gati) + 1;
+        const startMatra = (leadIn % gati) + 1;
+
+        state.beatsPerBar = totalBeats;
+        state.selectedMeter = 'custom';
+        state.timeSigNum = beats;
+        state.timeSigDen = 4;
+        state.partitionMode = false;
+        state.partitionMeterBeats = null;
+        state.kriyaLabels = null;
+        state.currentBPM = gati >= 5 ? 48 : 60;
+        state.trackBEnabled = true;
+        if (state.trackBAutoMode) state.trackBMode = 'sync';
+        state.trackBBeats = totalBeats;
+        state.dualView = true;
+        state.activeTrack = 'A';
+        state.selectedBeatIndex = 0;
+        state.tracks.A = beatsA;
+        state.tracks.B = buildPulseTrack(totalBeats, Array.from({ length: totalCycles }, (_, c) => c * beats));
+
+        dynamicLesson = {
+            id: '__random__',
+            levelLabel: 'Calculadora de Mukthayi / Korvai',
+            title: `Mukthayi (${phraseA} · ${gapK} · ${phraseA} · ${gapK} · ${phraseA}) en ${beats}T × Gati ${gati}`,
+            source: `3×${phraseA} + 2×${gapK} = ${mukLen} matras · Inicio exacto: Tiempo ${startBeat}, Matra ${startMatra}`,
+            desc: `Cadencia triple calculada matemáticamente (${totalCycles} ciclo${totalCycles > 1 ? 's' : ''} = ${totalMatras} matras) para aterrizar con exactitud milimétrica en el Sam (Tiempo 1 del siguiente compás).`,
+            method: `1) Entra exactamente en el Tiempo ${startBeat}, Matra ${startMatra}. 2) Canta la frase de ${phraseA} tres veces respetando la pausa (Karvai) de ${gapK} matras hasta caer en el Tiempo 1.`
+        };
+        state.activeLessonId = '__random__';
+
+        syncAllUI();
+        saveState();
+        closeAllModals();
+    }
+
+    function loadYati(type) {
+        if (isPlaying) stopMetronome();
+        activeRoutine = null;
+
+        const defs = {
+            sama:      { name: 'Sama Yati (Constante)',          beats: 4, gati: 4, groups: [4, 4, 4, 4],           desc: 'Longitud constante (4+4+4+4 = 16 matras): estabilidad rítmica uniforme.' },
+            srotovaha: { name: 'Srotovaha Yati (Creciente)',     beats: 5, gati: 3, groups: [3, 5, 7],              desc: 'Forma de "río que se ensancha" (3+5+7 = 15 matras en 5T Tisra).' },
+            gopuchha:  { name: 'Gopuchha Yati (Decreciente)',    beats: 5, gati: 3, groups: [7, 5, 3],              desc: 'Forma de "cola de vaca" decreciente (7+5+3 = 15 matras en 5T Tisra).' },
+            damara:    { name: 'Damara Yati (Reloj de Arena)',   beats: 6, gati: 3, groups: [5, 3, 2, 3, 5],        desc: 'Contracción hacia el centro y expansión simétrica (5+3+2+3+5 = 18 matras en 6T Tisra).' },
+            mridanga:  { name: 'Mridanga Yati (Diamante)',       beats: 4, gati: 4, groups: [1, 2, 3, 4, 3, 2, 1],  desc: 'Expansión hacia el centro y contracción simétrica (1+2+3+4+3+2+1 = 16 matras en 4T Chatusra).' },
+            vishama:   { name: 'Vishama Yati (Irregular)',       beats: 7, gati: 3, groups: [5, 2, 7, 3, 4],        desc: 'Secuencia orgánica irregular (5+2+7+3+4 = 21 matras en 7T Tisra) resolviendo en Sam.' }
+        };
+        const d = defs[type] || defs.srotovaha;
+
+        state.beatsPerBar = d.beats;
+        state.selectedMeter = 'custom';
+        state.timeSigNum = d.beats;
+        state.timeSigDen = 4;
+        state.partitionMode = false;
+        state.partitionMeterBeats = null;
+        state.kriyaLabels = null;
+        state.currentBPM = 56;
+        state.trackBEnabled = true;
+        if (state.trackBAutoMode) state.trackBMode = 'sync';
+        state.trackBBeats = d.beats;
+        state.dualView = true;
+        state.activeTrack = 'A';
+        state.selectedBeatIndex = 0;
+        state.tracks.A = buildGroupedBar(d.beats, d.gati, d.groups);
+        state.tracks.B = buildPulseTrack(d.beats);
+
+        dynamicLesson = {
+            id: '__random__',
+            levelLabel: 'Los 6 Yatis (Formas Geométricas)',
+            title: d.name,
+            source: `Agrupación: ${d.groups.join(' + ')} = ${d.beats * d.gati} matras`,
+            desc: d.desc,
+            method: '1) Recita el Solkattu de cada bloque observando la forma geométrica. 2) Mantén el pulso de Pista B firme hasta aterrizar en el Tiempo 1.'
+        };
+        state.activeLessonId = '__random__';
+
+        syncAllUI();
+        saveState();
+        closeAllModals();
+    }
+
+    function loadTrikala() {
+        if (isPlaying) stopMetronome();
+        activeRoutine = null;
+
+        state.beatsPerBar = 6;
+        state.selectedMeter = 'custom';
+        state.timeSigNum = 6;
+        state.timeSigDen = 4;
+        state.partitionMode = false;
+        state.partitionMeterBeats = null;
+        state.kriyaLabels = null;
+        state.currentBPM = 48;
+        state.trackBEnabled = true;
+        if (state.trackBAutoMode) state.trackBMode = 'sync';
+        state.trackBBeats = 6;
+        state.dualView = true;
+        state.activeTrack = 'A';
+        state.selectedBeatIndex = 0;
+        state.tracks.A = [
+            createSimpleBeat(2, [2, 1]),
+            createSimpleBeat(2, [2, 1]),
+            createSimpleBeat(4, [2, 1, 1, 1]),
+            createSimpleBeat(4, [2, 1, 1, 1]),
+            createBeat(2, [4, 4], [2, 1, 1, 1, 2, 1, 1, 1]),
+            createBeat(2, [4, 4], [2, 1, 1, 1, 2, 1, 1, 1])
+        ];
+        state.tracks.B = buildPulseTrack(6, [0, 2, 4]);
+
+        dynamicLesson = {
+            id: '__random__',
+            levelLabel: 'Trikala (3 Velocidades)',
+            title: 'Trikala en Chatusra: 1ª (×1) · 2ª (×2) · 3ª (×4)',
+            source: 'T1–T2: Corcheas (2) · T3–T4: Semicorcheas (4) · T5–T6: Fusas (8)',
+            desc: 'Desarrolla el control de las tres velocidades clásicas (doblando exactamente la densidad cada 2 tiempos) manteniendo el pulso de Pista B inamovible.',
+            method: '1) Siente la transición limpia de ×1 a ×2 y a ×4 sin acelerar el pulso base. 2) Practica también con el Acelerador Progresivo.'
+        };
+        state.activeLessonId = '__random__';
+
+        syncAllUI();
+        saveState();
+        closeAllModals();
+    }
+
+    function loadSamDisplacement(mode) {
+        if (isPlaying) stopMetronome();
+        activeRoutine = null;
+
+        const isAtita = mode === 'atita';
+        state.beatsPerBar = 4;
+        state.selectedMeter = '4/4';
+        state.timeSigNum = 4;
+        state.timeSigDen = 4;
+        state.partitionMode = false;
+        state.partitionMeterBeats = null;
+        state.kriyaLabels = null;
+        state.currentBPM = 58;
+        state.trackBEnabled = true;
+        if (state.trackBAutoMode) state.trackBMode = 'sync';
+        state.trackBBeats = 4;
+        state.dualView = true;
+        state.activeTrack = 'A';
+        state.selectedBeatIndex = 0;
+
+        if (isAtita) {
+            // Atita: resuelve 1 matra ANTES del Sam (en la 4ª semicorchea del Tiempo 4)
+            state.tracks.A = [
+                createSimpleBeat(4, [2, 1, 1, 1]),
+                createSimpleBeat(4, [1, 2, 1, 1]),
+                createSimpleBeat(4, [1, 1, 2, 1]),
+                createSimpleBeat(4, [1, 1, 1, 2])
+            ];
+        } else {
+            // Anagata: empieza y resuelve 1 matra DESPUÉS del Sam (silencio en matra 1 del Tiempo 1)
+            state.tracks.A = [
+                createSimpleBeat(4, [0, 2, 1, 1]),
+                createSimpleBeat(4, [1, 1, 2, 1]),
+                createSimpleBeat(4, [1, 1, 1, 2]),
+                createSimpleBeat(4, [1, 1, 1, 1])
+            ];
+        }
+        state.tracks.B = buildPulseTrack(4, [0]);
+
+        dynamicLesson = {
+            id: '__random__',
+            levelLabel: 'Desplazamiento de Sam',
+            title: isAtita ? 'Atita (Resolución 1 matra ANTES del Tiempo 1)' : 'Anagata (Resolución 1 matra DESPUÉS del Tiempo 1)',
+            source: isAtita ? 'Anticipación de Sam · 5+5+5+1 en 4/4' : 'Retardo de Sam · Silencio inicial + 5+5+5 en 4/4',
+            desc: isAtita
+                ? 'Tres frases de 5 semicorcheas (15 matras) que aterrizan con fuerza en la última semicorchea del compás (1 matra antes del Sam).'
+                : 'Deja 1 semicorchea de silencio en el Tiempo 1 para que toda la frase de 5+5+5 aterrice desplazada 1 matra después del Sam.',
+            method: '1) Escucha Pista B marcando el pulso real de 4/4 mientras Pista A resuelve desplazada. 2) Usa el Paneo L/R para sentir la tensión contra el Tiempo 1.'
+        };
+        state.activeLessonId = '__random__';
+
+        syncAllUI();
+        saveState();
+        closeAllModals();
+    }
+
+    // =========================================================================
+    // 12A-BIS. GUÍAS POR RECURSO (TÉRMINOS OCCIDENTALES + KARNÁTICO EN PARÉNTESIS)
+    // =========================================================================
+    const RESOURCE_GUIDES = {
+        guided: {
+            title: 'Guía · Plan de Práctica Guiada Progresiva (Nivel 1 al 7)',
+            subtitle: 'Ruta ordenada desde subdivisiones básicas hasta ciclos complejos, con autoevaluación inteligente.',
+            sections: [
+                {
+                    heading: 'Metodología de Estudio en 4 Fases',
+                    cards: [
+                        { term: '1. Tempo Lento (Vilamba Laya) + Solfeo Rítmico (Solkattu)', meaning: 'Comienza siempre en tempo lento (40–50 BPM) recitando las sílabas rítmicas en voz alta mientras marcas el pulso o el gesto manual (Kriya).', use: 'Si dudas en quintillos (Khanda) o septillos (Misra), usa la Voz Sintetizada como guía.' },
+                        { term: '2. Reloj Interno con Silencios', meaning: 'Activa el Entrenador de Silencios (compases mudos) o pulsa «🎲 Silencios» en el monitor para practicar con silencios aleatorios en las notas del mismo ejercicio.', use: 'Comprueba que aterrizas exacto en el Tiempo 1 (Sam) al volver el sonido.' },
+                        { term: '3. Progresión de Nivel 1 a Nivel 7', meaning: 'El plan te lleva paso a paso: Nivel 1 Subdivisiones (Gatis) → Nivel 2 Particiones → Nivel 3 Polirritmia (Jathis) → Nivel 4 Polipulsos → Nivel 5 Fraseo Asimétrico (Jathi Bhedam) → Nivel 6 Modulación Métrica (Anuloma/Nadai) → Nivel 7 Ciclos y Cadencias (Talas/Yatis/Mukthayi).', use: 'Completa cada nivel antes de pasar al siguiente para construir una base sólida.' },
+                        { term: '4. Autoevaluación Inteligente', meaning: 'Al terminar, pulsa «✅ Autoevaluar» e indica si estás En proceso (baja −4 BPM), Estable (activa Silencios o sube BPM) o Dominado (registra logro, racha diaria y avanza al siguiente ejercicio).', use: 'Tu avance global y racha quedan guardados automáticamente.' }
+                    ]
+                }
+            ]
+        },
+        partitions: {
+            title: 'Guía · Entrenamiento Básico de Particiones',
+            subtitle: 'Todas las agrupaciones internas posibles en figuras musicales tradicionales con puntillos.',
+            sections: [
+                {
+                    heading: 'Cómo practicar las Particiones',
+                    cards: [
+                        { term: 'Células Aditivas con Notación Tradicional', meaning: 'Cada subdivisión (tresillo, semicorcheas, quintillo, seisillo, septillo y fusas) se agrupa mediante ligaduras convertidas automáticamente en figuras tradicionales (corchea con puntillo, negra con puntillo, barras parciales).', use: 'Empieza en 3 y 4 y avanza progresivamente a 5, 6, 7 y 8.' },
+                        { term: 'Unidad de Tiempo Automática en Pista B', meaning: 'Pista B muestra la figura de unidad de tiempo del compás elegido (Negra en 4/4, Corchea en 3/8, Blanca en 4/2, Negra con puntillo en 6/8), alineada verticalmente con el primer ataque de Pista A.', use: 'Cambia de compás en «Estructura de Compás» para distribuir las particiones en compases reales sin borrarlas.' }
+                    ]
+                }
+            ]
+        },
+        jathis: {
+            title: 'Guía · Acentuaciones Cruzadas (Jathis) y Posibilidades Verticales',
+            subtitle: 'Explicación en teoría musical occidental (con equivalencia Karnática en paréntesis).',
+            sections: [
+                {
+                    heading: '1. Subdivisión (Gati) y Acento Cruzado (Jathi) en Teoría Occidental',
+                    cards: [
+                        { term: 'Subdivisión Regular del Pulso (Gati)', meaning: 'Es la división equitativa de cada tiempo: tresillo (Tisra 3), semicorcheas (Chatusra 4), quintillo (Khanda 5), seisillo (Tisra 2ª vel. 6), septillo (Misra 7) y novillo (Sankeerna 9).', use: 'El número de la subdivisión (Gati) indica cuántos acentos se necesitan para volver a coincidir con el pulso.' },
+                        { term: 'Acentuación Cruzada / Hemiola (Jathi)', meaning: 'Consiste en agrupar sistemáticamente cada 3, 4, 5 o 7 notas dentro de una subdivisión distinta, creando una hemiola o polirritmo (ej. acentuar cada 3 semicorcheas = 4 acentos en 3 tiempos = 4:3, Chatusra Jathi 3).', use: 'Siempre se cantan las sílabas de la nueva agrupación (Jathi), nunca las de la subdivisión base (Gati). En agrupación de 7: tresillo usa 3+4, semicorcheas 4+3 y quintillo 5+2.' }
+                    ]
+                },
+                {
+                    heading: '2. Posibilidades Verticales (Pista A vs Pista B)',
+                    cards: [
+                        { term: 'A) Misma Subdivisión (Gati) · Distintas Agrupaciones (Jathis)', meaning: 'Ambas pistas comparten la misma subdivisión (ej. semicorcheas) pero acentúan en ciclos distintos (ej. cada 3 en A vs cada 5 en B = un 3/4 contra 5/4 que coincide cada 15 tiempos).', use: 'Produce Polimetría de ciclo largo (12, 15, 20, 21, 28 o 35 tiempos). Pista B se ajusta automáticamente en Polimetría.' },
+                        { term: 'B) Misma Agrupación (Jathi) · Distintas Subdivisiones (Gatis)', meaning: 'Ambas pistas resuelven en los mismos 3, 4, 5 o 7 tiempos pero con subdivisiones distintas (ej. semicorcheas vs tresillos agrupados de a 5): crea un Polipulso (dos tempos simultáneos).', use: 'Pista B se ajusta automáticamente en Sincronizado.' },
+                        { term: 'C) Distinta Subdivisión (Gati) · Distinta Agrupación (Jathi)', meaning: 'Combina dos tempos simultáneos y ciclos polimétricos largos hasta converger en el Tiempo 1 (Sam).', use: 'Usa el Paneo Estéreo (Separar L/R) con audífonos para distinguir cada capa.' }
+                    ]
+                }
+            ]
+        },
+        lab: {
+            title: 'Guía · Laboratorio Rítmico Avanzado',
+            subtitle: 'Ciclos métricos con gestos manuales (Talas/Kriya), cadencias triples (Mukthayi), formas geométricas (Yatis), triple velocidad (Trikala) y desplazamiento del Tiempo 1.',
+            sections: [
+                {
+                    heading: 'Herramientas del Laboratorio',
+                    cards: [
+                        { term: 'Ciclos Métricos Largos (35 Suladi Talas) + Gesto Manual (Kriya)', meaning: 'Compases compuestos por secciones internas (Angas: Laghu L, Drutam D=2, Anudrutam U=1). Sobre cada tiempo aparece el gesto de dirección manual (👏 Palma, 👆 Dedos, 🤚 Giro).', use: 'Pista B marca automáticamente los inicios de sección (Anga Sams).' },
+                        { term: 'Calculadora de Cadencia Triple (Mukthayi / Korvai)', meaning: 'Calcula el punto exacto de entrada (tiempo y subdivisión) para que una frase repetida 3 veces con silencios medidos (Karvai) aterrice exactamente en el Tiempo 1 (Sam).', use: 'Ajusta Frase A y Pausa K para crear tus propias cadencias de cierre.' },
+                        { term: 'Formas Geométricas de Fraseo (Los 6 Yatis)', meaning: 'Constante (Sama), creciente (Srotovaha), decreciente (Gopuchha), reloj de arena (Damara), diamante (Mridanga) e irregular (Vishama).', use: 'Úsalos para dar dirección y forma arquitectónica a tus frases.' },
+                        { term: 'Triple Velocidad (Trikala) y Resolución Desplazada (Atita / Anagata)', meaning: 'Trikala duplica la densidad (×1, ×2, ×4) sobre un pulso fijo. Atita resuelve 1 subdivisión ANTES del Tiempo 1 y Anagata 1 subdivisión DESPUÉS del Tiempo 1.', use: 'Mantén Pista B firme para sentir la tensión de la resolución anticipada o retardada.' }
+                    ]
+                }
+            ]
+        },
+        random: {
+            title: 'Guía · Generador Aleatorio de Entrenamientos',
+            subtitle: 'Lectura rítmica a primera vista para consolidar independencia real.',
+            sections: [
+                {
+                    heading: 'Cómo practicar lectura a primera vista',
+                    cards: [
+                        { term: 'Ejercicios Infinitos sin Memorización', meaning: 'Genera patrones nuevos de cambios de subdivisión (Gati Bhedam), particiones, polirritmia, polipulsos, fraseo asimétrico (Jathi Bhedam) o modulación métrica (Nadai Bhedam).', use: 'Dedica 5 minutos al final de tu práctica a leer patrones nuevos a tempo lento.' },
+                        { term: 'Silencios Aleatorios sobre cualquier ejercicio', meaning: 'Pulsa «🎲 Silencios» en el monitor (o tecla R) para convertir aleatoriamente notas del ejercicio actual en silencios reales y entrenar la lectura espontánea.', use: 'Pulsa «↩ Notas» para restaurar el patrón original cuando quieras.' }
+                    ]
+                }
+            ]
+        }
+    };
+
+    function openResourceHelp(topicKey) {
+        const guide = RESOURCE_GUIDES[topicKey];
+        if (!guide || !dom.resourceHelpModal) return;
+        dom.resourceHelpTitle.textContent = guide.title;
+        dom.resourceHelpSubtitle.textContent = guide.subtitle;
+        dom.resourceHelpBody.innerHTML = guide.sections
+            .map(
+                (sec) => `
+            <div class="help-section">
+                <h3 class="help-section-title">${escapeHtml(sec.heading)}</h3>
+                <div class="glossary-grid">
+                    ${sec.cards
+                        .map(
+                            (c) => `
+                        <div class="glossary-card">
+                            <div class="glossary-term">${escapeHtml(c.term)}</div>
+                            <div class="glossary-meaning">${escapeHtml(c.meaning)}</div>
+                            <div class="glossary-use">Uso: ${escapeHtml(c.use)}</div>
+                        </div>`
+                        )
+                        .join('')}
+                </div>
+            </div>`
+            )
+            .join('');
+        // Abre la guía ENCIMA del currículo sin cerrar el modal de Entrenamiento
+        dom.resourceHelpModal.classList.add('open');
+    }
+
+    function closeResourceHelpOnly() {
+        if (dom.resourceHelpModal) dom.resourceHelpModal.classList.remove('open');
+    }
+
+    function applyRandomRestsToCurrentExercise() {
+        if (!preRestSnapshotA || preRestSnapshotA.length !== state.tracks.A.length) {
+            preRestSnapshotA = state.tracks.A.map((b) => cloneBeat(b));
+        }
+        // Parte del patrón original y convierte ~30% de notas en silencios reales (conservando T1 nota 1 como ancla)
+        state.tracks.A = preRestSnapshotA.map((origBeat, bIdx) => {
+            const copy = cloneBeat(origBeat);
+            for (let i = 0; i < copy.states.length; i++) {
+                if (bIdx === 0 && i === 0) continue;
+                if ((copy.states[i] === 1 || copy.states[i] === 2) && Math.random() < 0.32) {
+                    copy.states[i] = 0;
+                    // Si había ligaduras pegadas después, también se convierten en silencio para mantener la figura limpia
+                    let k = i + 1;
+                    while (k < copy.states.length && copy.states[k] === 3) {
+                        copy.states[k] = 0;
+                        k++;
+                    }
+                }
+            }
+            return copy;
+        });
+        if (dom.btnQuickRests) dom.btnQuickRests.classList.add('is-active');
+        if (dom.btnQuickRestore) dom.btnQuickRestore.classList.remove('hidden');
+        syncAllUI();
+        saveState();
+    }
+
+    function restoreNotesBeforeRandomRests() {
+        if (!preRestSnapshotA) return;
+        state.tracks.A = preRestSnapshotA.map((b) => cloneBeat(b));
+        preRestSnapshotA = null;
+        if (dom.btnQuickRests) dom.btnQuickRests.classList.remove('is-active');
+        if (dom.btnQuickRestore) dom.btnQuickRestore.classList.add('hidden');
+        syncAllUI();
+        saveState();
+    }
+
+    function updateStudyStreak() {
+        const today = new Date().toISOString().slice(0, 10);
+        if (progress.lastStudyDate === today) return;
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        if (progress.lastStudyDate === yesterday) {
+            progress.streakDays = (progress.streakDays || 0) + 1;
+        } else {
+            progress.streakDays = 1;
+        }
+        progress.lastStudyDate = today;
+        saveProgress();
+    }
+
+    function getGuidedPlanStatus() {
+        let totalItems = 0;
+        let doneItems = 0;
+        let currentStage = GUIDED_STAGES[0];
+        let nextLessonId = GUIDED_STAGES[0].items[0];
+        let foundNext = false;
+
+        const stageSummaries = GUIDED_STAGES.map((st) => {
+            const done = st.items.filter((id) => !!progress.mastered[id]).length;
+            totalItems += st.items.length;
+            doneItems += done;
+            const pct = Math.round((done / st.items.length) * 100);
+            if (!foundNext && done < st.items.length) {
+                foundNext = true;
+                currentStage = st;
+                nextLessonId = st.items.find((id) => !progress.mastered[id]) || st.items[0];
+            }
+            return { ...st, done, total: st.items.length, pct };
+        });
+
+        const overallPct = totalItems ? Math.round((doneItems / totalItems) * 100) : 0;
+        return { stageSummaries, overallPct, currentStage, nextLessonId, allDone: !foundNext };
+    }
+
+    function renderGuidedPlanBox() {
+        if (!dom.guidedStagesGrid || !dom.guidedNextSummary) return;
+        const status = getGuidedPlanStatus();
+        const nextLesson = TRAINING_CURRICULUM.find((l) => l.id === status.nextLessonId);
+
+        if (status.allDone) {
+            dom.guidedNextSummary.innerHTML = `<strong>¡Plan Completado al 100%!</strong> Puedes repasar cualquier etapa o usar el Generador Aleatorio.`;
+            dom.btnStartGuided.textContent = '▶ Repasar Plan';
+        } else {
+            dom.guidedNextSummary.innerHTML = `<strong>Siguiente paso recomendado:</strong> ${escapeHtml(status.currentStage.name)} → <em>${nextLesson ? escapeHtml(nextLesson.title) : ''}</em> (Meta: ${status.currentStage.targetBpm} BPM)`;
+            dom.btnStartGuided.textContent = '▶ Iniciar Sesión Guiada';
+        }
+
+        dom.guidedStagesGrid.innerHTML = status.stageSummaries
+            .map((st) => {
+                const isCur = !status.allDone && st.id === status.currentStage.id;
+                const isDone = st.pct === 100;
+                return `
+                <div class="stage-pill ${isCur ? 'is-current' : ''} ${isDone ? 'is-done' : ''}">
+                    <div style="display:flex; justify-content:space-between; font-weight:800;">
+                        <span>${escapeHtml(st.name)}</span>
+                        <span>${st.pct}%</span>
+                    </div>
+                    <div class="stage-mini-bar"><div class="stage-mini-fill" style="width:${st.pct}%;"></div></div>
+                </div>`;
+            })
+            .join('');
+    }
+
+    function renderGuidedBanner() {
+        if (!dom.guidedBanner) return;
+        if (!guidedSessionActive || !state.activeLessonId) {
+            dom.guidedBanner.classList.add('hidden');
+            return;
+        }
+        const status = getGuidedPlanStatus();
+        const curLesson = TRAINING_CURRICULUM.find((l) => l.id === state.activeLessonId);
+        dom.guidedBannerText.innerHTML = `<strong>🧭 PRÁCTICA GUIADA (${status.overallPct}%):</strong> ${escapeHtml(status.currentStage.name)} · <em>${curLesson ? escapeHtml(curLesson.title) : ''}</em> · Meta: ${status.currentStage.targetBpm} BPM`;
+        dom.guidedBanner.classList.remove('hidden');
+    }
+
+    function startGuidedSession() {
+        const status = getGuidedPlanStatus();
+        const lessonId = status.nextLessonId;
+        if (isPlaying) stopMetronome();
+        activeRoutine = null;
+        guidedSessionActive = true;
+        state.trackBAutoMode = true;
+        applyLessonSilent(lessonId);
+        // Si ya hubo una evaluación previa 'mid', arrancar ligeramente más cerca de la meta
+        const prevEval = progress.evals[lessonId];
+        if (prevEval && prevEval.rating === 'mid') {
+            state.currentBPM = clamp(state.currentBPM + 4, 20, 400);
+        } else if (prevEval && prevEval.rating === 'low') {
+            state.currentBPM = clamp(state.currentBPM - 4, 20, 400);
+        }
+        updateStudyStreak();
+        syncAllUI();
+        renderGuidedBanner();
+        saveState();
+        closeAllModals();
+    }
+
+    function openEvalModal() {
+        if (!dom.evalModal) return;
+        if (isPlaying) stopMetronome();
+        selectedEvalRating = null;
+        const curLesson = TRAINING_CURRICULUM.find((l) => l.id === state.activeLessonId);
+        dom.evalExerciseName.textContent = curLesson
+            ? `${curLesson.title} · Practicado a ${state.currentBPM} BPM`
+            : `Sesión actual · ${state.currentBPM} BPM`;
+        dom.evalRatingGroup.querySelectorAll('.eval-rating-btn').forEach((b) =>
+            b.classList.remove('selected-low', 'selected-mid', 'selected-high')
+        );
+        dom.evalChkSolkattu.checked = false;
+        dom.evalChkPulse.checked = false;
+        dom.evalChkSilence.checked = false;
+        dom.evalAdviceBox.classList.add('hidden');
+        openModal(dom.evalModal);
+    }
+
+    function updateEvalAdvicePreview() {
+        if (!selectedEvalRating || !dom.evalAdviceBox) return;
+        let msg = '';
+        if (selectedEvalRating === 'low') {
+            msg = 'Recomendación automática: bajaremos −4 BPM y activaremos la Voz Solkattu para afianzar el patrón en Vilamba Laya antes de avanzar.';
+        } else if (selectedEvalRating === 'mid') {
+            msg = dom.evalChkSilence.checked
+                ? 'Recomendación automática: excelente control. Subiremos +4 BPM para consolidar la fluidez hacia la meta.'
+                : 'Recomendación automática: activaremos el Entrenador de Silencios (3 activos / 1 mudo) y +2 BPM para probar tu reloj interno.';
+        } else {
+            msg = 'Recomendación automática: marcaremos este ejercicio como Dominado ✓, guardaremos tu récord de BPM y avanzaremos al siguiente paso del Plan Guiado.';
+        }
+        dom.evalAdviceBox.textContent = msg;
+        dom.evalAdviceBox.classList.remove('hidden');
+    }
+
+    function submitSelfEvaluation() {
+        if (!selectedEvalRating) {
+            alert('Selecciona cómo sentiste tu dominio (En proceso, Estable o Dominado).');
+            return;
+        }
+        updateStudyStreak();
+        const lessonId = state.activeLessonId;
+        if (lessonId && lessonId !== '__random__') {
+            progress.evals[lessonId] = {
+                rating: selectedEvalRating,
+                bpm: state.currentBPM,
+                solkattu: dom.evalChkSolkattu.checked,
+                pulse: dom.evalChkPulse.checked,
+                silence: dom.evalChkSilence.checked,
+                date: new Date().toISOString().slice(0, 10)
+            };
+            const prevMax = progress.maxBpm[lessonId] || 0;
+            if (state.currentBPM > prevMax) progress.maxBpm[lessonId] = state.currentBPM;
+
+            if (selectedEvalRating === 'high') {
+                progress.mastered[lessonId] = true;
+            }
+            saveProgress();
+        }
+
+        closeAllModals();
+
+        if (selectedEvalRating === 'low') {
+            state.currentBPM = clamp(state.currentBPM - 4, 20, 400);
+            state.solkattuVoiceOn = true;
+            syncAllUI();
+            renderGuidedBanner();
+            saveState();
+        } else if (selectedEvalRating === 'mid') {
+            if (!dom.evalChkSilence.checked) {
+                state.silenceOn = true;
+                state.silencePlayBars = 3;
+                state.silenceMuteBars = 1;
+                state.currentBPM = clamp(state.currentBPM + 2, 20, 400);
+            } else {
+                state.currentBPM = clamp(state.currentBPM + 4, 20, 400);
+            }
+            syncAllUI();
+            renderGuidedBanner();
+            saveState();
+        } else {
+            // Dominado -> avanzar automáticamente al siguiente ejercicio del Plan Guiado
+            startGuidedSession();
+        }
+    }
+
     function renderCurriculumModal() {
         renderPartitionsExplorer();
+        renderGuidedPlanBox();
         const totalCount = TRAINING_CURRICULUM.length;
         const masteredCount = TRAINING_CURRICULUM.filter((l) => progress.mastered[l.id]).length;
         const pct = Math.round((masteredCount / totalCount) * 100);
 
-        dom.progressText.textContent = `Progreso: ${masteredCount} / ${totalCount} ejercicios dominados (${pct}%)`;
-        dom.progressTimeText.textContent = `Estudio hoy: ${Math.floor(progress.todayMinutes)} min · Total: ${Math.floor(progress.totalMinutes)} min`;
+        dom.progressText.textContent = `Avance global: ${pct}%`;
+        dom.progressTimeText.textContent = `Estudio hoy: ${Math.floor(progress.todayMinutes)} min · Total: ${Math.floor(progress.totalMinutes)} min · 🔥 Racha: ${progress.streakDays || 0} d`;
         dom.progressBarFill.style.width = `${pct}%`;
 
         const levels = [
-            { id: 'all', label: `Todos (${totalCount})` },
-            { id: '1', label: '1 · Gatis (6)' },
-            { id: '2', label: '2 · Particiones (6)' },
-            { id: '3', label: '3 · Polirritmia (8)' },
-            { id: '4', label: '4 · Polipulsos (5)' },
-            { id: '5', label: '5 · Jathi Bhedam (6)' },
-            { id: '6', label: '6 · Nadai / Ciclos (6)' },
-            { id: '7', label: '7 · Talas & Cadencias (6)' }
+            { id: 'all', label: 'Todos' },
+            { id: '1', label: '1 · Gatis' },
+            { id: '2', label: '2 · Particiones' },
+            { id: '3', label: '3 · Jathis' },
+            { id: '4', label: '4 · Polipulsos' },
+            { id: '5', label: '5 · Jathi Bhedam' },
+            { id: '6', label: '6 · Nadai / Ciclos' },
+            { id: '7', label: '7 · Talas & Cadencias' }
         ];
 
         dom.curriculumFilters.innerHTML = levels
@@ -4393,9 +5410,9 @@
         {
             selector: '.monitor-actions',
             mobileTab: 'tempo',
-            title: 'Exportar PDF Directo, MIDI y Compartir',
-            desc: 'Descarga la partitura directamente como archivo PDF listo para el atril, exporta un archivo MIDI (.mid) para MuseScore o tu DAW, o copia un enlace directo con tu ejercicio para compartirlo.',
-            tip: 'También puedes activar «Modo Foco» para ver círculos grandes de pulso.'
+            title: 'Zoom, Silencios Aleatorios, Pad, PDF, MIDI y Compartir',
+            desc: 'Sin necesidad de bajar la pantalla tienes: Zoom (🔍−/🔍+) con seguimiento inteligente, «🎲 Silencios» (tecla R) para crear silencios aleatorios sobre tu ejercicio actual, «🎯 Pad» de precisión 0 ms, descarga directa en PDF blanco y negro, exportación MIDI (.mid) y enlace para compartir.',
+            tip: 'Al pulsar «🎲 Silencios» aparece «↩ Notas» al lado para restaurar el ejercicio original.'
         },
         {
             selector: '#card-tempo',
@@ -4442,9 +5459,9 @@
         {
             selector: '#btn-training',
             mobileTab: 'tempo',
-            title: 'Entrenamiento Básico (252 Particiones), Currículo y Aleatorio',
-            desc: 'Accede a las 252 particiones completas en 3, 4, 5, 6, 7 y 8 con unidad de tiempo automática en Pista B, 43 ejercicios progresivos con seguimiento de progreso y el Generador Aleatorio.',
-            tip: 'Marca los ejercicios como «Dominado» para llevar tu registro de avance.'
+            title: 'Plan de Práctica Guiada (Nivel 1–7), Particiones, Jathis y Laboratorio',
+            desc: 'Abre «Entrenamiento» para seguir el Plan Guiado progresivo desde el Nivel 1 hasta el Nivel 7 con autoevaluación automática y racha diaria, entrenar Particiones, Jathis y combinaciones verticales, Talas con gestos manuales (Kriya), Calculadora de Mukthayi, Yatis, Trikala y Generador Aleatorio.',
+            tip: 'Cada recurso tiene su propio botón «? Guía» que se abre encima sin cerrar el currículo.'
         },
         {
             selector: '#btn-routines',
@@ -4520,6 +5537,8 @@
         dom.trainingModal.classList.remove('open');
         dom.routinesModal.classList.remove('open');
         dom.presetsModal.classList.remove('open');
+        if (dom.resourceHelpModal) dom.resourceHelpModal.classList.remove('open');
+        if (dom.evalModal) dom.evalModal.classList.remove('open');
     }
 
     // =========================================================================
@@ -4558,7 +5577,9 @@
             state.timeSigDen = 4;
             state.partitionMode = false;
             state.partitionMeterBeats = null;
+            state.kriyaLabels = null;
             state.trackBEnabled = false;
+            state.trackBAutoMode = true;
             state.trackBMode = 'sync';
             state.trackBBeats = 3;
             state.dualView = false;
@@ -4640,11 +5661,51 @@
         dom.btnCloseTraining.addEventListener('click', closeAllModals);
         dom.btnCloseRoutines.addEventListener('click', closeAllModals);
         dom.btnClosePresets.addEventListener('click', closeAllModals);
-        [dom.helpModal, dom.trainingModal, dom.routinesModal, dom.presetsModal].forEach((m) => {
+        if (dom.btnCloseResourceHelp) dom.btnCloseResourceHelp.addEventListener('click', closeResourceHelpOnly);
+        if (dom.btnCloseEval) dom.btnCloseEval.addEventListener('click', closeAllModals);
+        if (dom.btnEvalCancel) dom.btnEvalCancel.addEventListener('click', closeAllModals);
+
+        // Botones de ayuda (? Guía) en cada recurso dentro de Entrenamiento
+        document.querySelectorAll('.resource-help-btn').forEach((btn) => {
+            btn.addEventListener('click', () => openResourceHelp(btn.dataset.helpTopic));
+        });
+
+        // Plan de Práctica Guiada y Autoevaluación
+        if (dom.btnStartGuided) dom.btnStartGuided.addEventListener('click', startGuidedSession);
+        if (dom.btnOpenEval) dom.btnOpenEval.addEventListener('click', openEvalModal);
+        if (dom.btnGuidedStop) {
+            dom.btnGuidedStop.addEventListener('click', () => {
+                guidedSessionActive = false;
+                renderGuidedBanner();
+            });
+        }
+        if (dom.evalRatingGroup) {
+            dom.evalRatingGroup.addEventListener('click', (e) => {
+                const btn = e.target.closest('.eval-rating-btn');
+                if (!btn) return;
+                selectedEvalRating = btn.dataset.rating;
+                dom.evalRatingGroup.querySelectorAll('.eval-rating-btn').forEach((b) =>
+                    b.classList.remove('selected-low', 'selected-mid', 'selected-high')
+                );
+                btn.classList.add(`selected-${selectedEvalRating}`);
+                updateEvalAdvicePreview();
+            });
+        }
+        [dom.evalChkSolkattu, dom.evalChkPulse, dom.evalChkSilence].filter(Boolean).forEach((chk) => {
+            chk.addEventListener('change', updateEvalAdvicePreview);
+        });
+        if (dom.btnEvalSubmit) dom.btnEvalSubmit.addEventListener('click', submitSelfEvaluation);
+
+        [dom.helpModal, dom.trainingModal, dom.routinesModal, dom.presetsModal, dom.evalModal].filter(Boolean).forEach((m) => {
             m.addEventListener('click', (e) => {
                 if (e.target === m) closeAllModals();
             });
         });
+        if (dom.resourceHelpModal) {
+            dom.resourceHelpModal.addEventListener('click', (e) => {
+                if (e.target === dom.resourceHelpModal) closeResourceHelpOnly();
+            });
+        }
 
         // Track tabs & Monitor
         dom.tabTrackA.addEventListener('click', () => {
@@ -4793,17 +5854,24 @@
             saveState();
         });
         dom.beatsPlus.addEventListener('click', () => {
-            if (state.beatsPerBar >= 16) return;
+            if (state.beatsPerBar >= 29) return;
             state.beatsPerBar++;
             state.selectedMeter = 'custom';
             state.timeSigNum = state.beatsPerBar;
             state.timeSigDen = 4;
+            state.kriyaLabels = null;
             ensureTrackLengths();
             syncAllUI();
             saveState();
         });
         dom.selectTrackBMode.addEventListener('change', (e) => {
-            state.trackBMode = e.target.value;
+            const val = e.target.value;
+            if (val === 'auto') {
+                state.trackBAutoMode = true;
+            } else {
+                state.trackBAutoMode = false;
+                state.trackBMode = val;
+            }
             ensureTrackLengths();
             syncAllUI();
             saveState();
@@ -4816,7 +5884,7 @@
             saveState();
         });
         dom.beatsBPlus.addEventListener('click', () => {
-            if (state.trackBBeats >= 16) return;
+            if (state.trackBBeats >= 29) return;
             state.trackBBeats++;
             ensureTrackLengths();
             syncAllUI();
@@ -4930,19 +5998,42 @@
         dom.toggleSilence.addEventListener('change', (e) => {
             state.silenceOn = e.target.checked;
             dom.silenceConfig.classList.toggle('hidden', !state.silenceOn);
-            if (!state.silenceOn) dom.trainerAlert.classList.add('hidden');
+            if (!state.silenceOn) {
+                currentBarMuted = false;
+            }
+            updateSilenceAlertUI(currentBarMuted, barCounter);
             saveState();
         });
-        dom.silencePlayInput.addEventListener('change', (e) => {
-            state.silencePlayBars = clamp(parseInt(e.target.value, 10) || 3, 1, 16);
-            e.target.value = state.silencePlayBars;
+        if (dom.btnRandomNoteRests) {
+            dom.btnRandomNoteRests.addEventListener('click', applyRandomRestsToCurrentExercise);
+        }
+        if (dom.btnRestoreNoteRests) {
+            dom.btnRestoreNoteRests.addEventListener('click', restoreNotesBeforeRandomRests);
+        }
+        if (dom.btnQuickRests) {
+            dom.btnQuickRests.addEventListener('click', applyRandomRestsToCurrentExercise);
+        }
+        if (dom.btnQuickRestore) {
+            dom.btnQuickRestore.addEventListener('click', restoreNotesBeforeRandomRests);
+        }
+        const updatePlayBars = (e) => {
+            const v = parseInt(e.target.value, 10);
+            if (isNaN(v)) return;
+            state.silencePlayBars = clamp(v, 1, 16);
+            if (!isPlaying) updateSilenceAlertUI(false, 0);
             saveState();
-        });
-        dom.silenceMuteInput.addEventListener('change', (e) => {
-            state.silenceMuteBars = clamp(parseInt(e.target.value, 10) || 1, 1, 8);
-            e.target.value = state.silenceMuteBars;
+        };
+        const updateMuteBars = (e) => {
+            const v = parseInt(e.target.value, 10);
+            if (isNaN(v)) return;
+            state.silenceMuteBars = clamp(v, 1, 8);
+            if (!isPlaying) updateSilenceAlertUI(false, 0);
             saveState();
-        });
+        };
+        dom.silencePlayInput.addEventListener('input', updatePlayBars);
+        dom.silencePlayInput.addEventListener('change', (e) => { updatePlayBars(e); e.target.value = state.silencePlayBars; });
+        dom.silenceMuteInput.addEventListener('input', updateMuteBars);
+        dom.silenceMuteInput.addEventListener('change', (e) => { updateMuteBars(e); e.target.value = state.silenceMuteBars; });
         dom.toggleSilenceRandom.addEventListener('change', (e) => { state.silenceRandomMode = e.target.checked; saveState(); });
 
         dom.toggleSpeedTrainer.addEventListener('change', (e) => {
@@ -5061,6 +6152,59 @@
             });
         }
 
+        // Explorador Completo de Jathis (15 simples + 66 combinaciones verticales)
+        if (dom.btnLoadSingleJathi) {
+            dom.btnLoadSingleJathi.addEventListener('click', () => {
+                loadSingleJathi(
+                    parseInt(dom.jathiGatiA.value, 10),
+                    parseInt(dom.jathiValA.value, 10)
+                );
+            });
+        }
+        if (dom.btnLoadVerticalJathi) {
+            dom.btnLoadVerticalJathi.addEventListener('click', () => {
+                loadVerticalJathi(
+                    parseInt(dom.jathiGatiA.value, 10),
+                    parseInt(dom.jathiValA.value, 10),
+                    parseInt(dom.jathiGatiB.value, 10),
+                    parseInt(dom.jathiValB.value, 10)
+                );
+            });
+        }
+
+        // Laboratorio Avanzado: 35 Talas+Kriya, Mukthayi/Korvai, 6 Yatis, Trikala, Atita/Anagata
+        if (dom.btnLoadTala35) {
+            dom.btnLoadTala35.addEventListener('click', () => {
+                loadTala35(
+                    dom.talaFamily.value,
+                    parseInt(dom.talaJathi.value, 10),
+                    parseInt(dom.talaGati.value, 10)
+                );
+            });
+        }
+        if (dom.btnCalcMukthayi) {
+            dom.btnCalcMukthayi.addEventListener('click', () => {
+                loadMukthayiCalculator(
+                    parseInt(dom.mukBeats.value, 10),
+                    parseInt(dom.mukGati.value, 10),
+                    clamp(parseInt(dom.mukPhrase.value, 10) || 5, 3, 11),
+                    clamp(parseInt(dom.mukGap.value, 10) || 0, 0, 4)
+                );
+            });
+        }
+        if (dom.btnLoadYati) {
+            dom.btnLoadYati.addEventListener('click', () => loadYati(dom.yatiType.value));
+        }
+        if (dom.btnLoadTrikala) {
+            dom.btnLoadTrikala.addEventListener('click', loadTrikala);
+        }
+        if (dom.btnLoadAtita) {
+            dom.btnLoadAtita.addEventListener('click', () => loadSamDisplacement('atita'));
+        }
+        if (dom.btnLoadAnagata) {
+            dom.btnLoadAnagata.addEventListener('click', () => loadSamDisplacement('anagata'));
+        }
+
         // Re-render responsivo del pentagrama al cambiar tamaño/orientación de pantalla
         let resizeTimer = null;
         window.addEventListener('resize', () => {
@@ -5158,6 +6302,10 @@
         // Keyboard shortcuts
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
+                if (dom.resourceHelpModal && dom.resourceHelpModal.classList.contains('open')) {
+                    closeResourceHelpOnly();
+                    return;
+                }
                 closeAllModals();
                 endTutorial();
                 return;
@@ -5168,8 +6316,11 @@
             if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
             else if (e.key === 't' || e.key === 'T') { e.preventDefault(); handleTap(); }
             else if (e.key === 'p' || e.key === 'P') { e.preventDefault(); evaluatePrecisionHit(); }
+            else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); applyRandomRestsToCurrentExercise(); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); updateBPM(state.currentBPM + (e.shiftKey ? 5 : 1), true); }
             else if (e.key === 'ArrowDown') { e.preventDefault(); updateBPM(state.currentBPM - (e.shiftKey ? 5 : 1), true); }
+            else if (e.key === 'c' || e.key === 'C') { state.cursorEnabled = !state.cursorEnabled; syncAllUI(); saveState(); }
+            else if (e.key === 'd' || e.key === 'D') { if (state.trackBEnabled) { state.dualView = !state.dualView; syncAllUI(); saveState(); } }
             else if (e.key === 'f' || e.key === 'F') { state.isFocusMode = !state.isFocusMode; syncAllUI(); saveState(); }
             else if (e.key === 'l' || e.key === 'L') { state.isLocked = !state.isLocked; syncAllUI(); saveState(); }
             else if (e.key === 'a' || e.key === 'A') { state.activeTrack = 'A'; syncAllUI(); }
