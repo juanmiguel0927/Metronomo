@@ -628,17 +628,28 @@
                 </div>
             </div>
 
-            <!-- PLAN DE PRÁCTICA GUIADA AUTOMÁTICA CON AUTOEVALUACIÓN -->
+            <!-- PLAN DE PRÁCTICA GUIADA AUTOMÁTICA CON AUTOEVALUACIÓN Y GAMIFICACIÓN -->
             <div class="guided-plan-box">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                     <div class="partitions-box-title" style="color:var(--accent-amber);">🧭 Plan de Práctica Guiada Automática</div>
                     <button type="button" class="mini-btn resource-help-btn" data-help-topic="guided" style="border-color:var(--accent-amber); color:var(--accent-amber);">? Guía</button>
                 </div>
+
+                <!-- BARRA DE GAMIFICACIÓN (RANGO, XP, RACHA Y MEDALLAS) -->
+                <div id="gamification-bar" class="gamification-bar"></div>
+
                 <div id="guided-next-summary" style="font-size:12px; color:var(--text-secondary);"></div>
                 <div id="guided-stages-grid" class="guided-stages-grid"></div>
-                <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end;">
+                <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center;">
+                    <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                        <button type="button" id="btn-toggle-eval-report" class="mini-btn" style="border-color:var(--accent-blue); color:var(--accent-blue);">📊 Ver Evaluaciones y Logros</button>
+                        <button type="button" id="btn-reset-guided-all" class="mini-btn" style="border-color:rgba(239,68,68,0.55); color:var(--accent-red);" title="Reiniciar todo el progreso, evaluaciones y puntos XP del plan">↺ Reiniciar Total</button>
+                    </div>
                     <button type="button" id="btn-start-guided" class="btn-emerald">▶ Iniciar Sesión Guiada</button>
                 </div>
+
+                <!-- REPORTE DETALLADO DE EVALUACIONES Y MEDALLAS -->
+                <div id="guided-eval-report" class="eval-report-box hidden"></div>
             </div>
 
             <!-- PARTICIONES COMPLETAS -->

@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Muestra Interactiva — Bases de Percusión | METRÓNOMO PRO</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --panel: #1e293b;
+            --card: #ffffff;
+            --border: #334155;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --blue: #3b82f6;
+            --emerald: #10b981;
+            --amber: #f59e0b;
+            --red: #ef4444;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 16px;
+            min-height: 100vh;
+        }
+        .shell {
+            max-width: 1320px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .preview-banner {
+            background: linear-gradient(135deg, #065f46, #0f172a);
+            border: 1px solid #10b981;
+            border-radius: 12px;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .preview-banner h1 { font-size: 16px; font-weight: 900; letter-spacing: 0.04em; color: #ecfdf5; }
+        .preview-banner p { font-size: 12px; color: #a7f3d0; margin-top: 2px; }
+        .badge {
+            font-size: 10px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(245, 158, 11, 0.2);
+            border: 1px solid #f59e0b;
+            color: #fde68a;
+        }
+        .toolbar {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .group { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+        .btn {
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: #e2e8f0;
+            font-weight: 800;
+            font-size: 12px;
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .btn:hover { background: #334155; }
+        .btn.active { background: var(--blue); border-color: #60a5fa; color: #fff; }
+        .btn-play {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            border-color: #60a5fa;
+            color: #fff;
+            min-width: 118px;
+            font-size: 13px;
+        }
+        .btn-play.playing {
+            background: linear-gradient(135deg, #dc2626, #b91c1c);
+            border-color: #f87171;
+        }
+        select {
+            background: #0f172a;
+            color: #f8fafc;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-weight: 700;
+            font-size: 12px;
+        }
+        .bpm-box {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 5px 10px;
+            font-weight: 800;
+            font-size: 13px;
+        }
+        .bpm-box input[type=range] { width: 120px; accent-color: var(--blue); }
+
+        /* SCORE SHEET (EXACT WHITE SHEET LIKE PDF) */
+        .score-card {
+            background: #ffffff;
+            color: #0f172a;
+            border-radius: 12px;
+            padding: 18px 18px 14px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+            overflow-x: auto;
+        }
+        .score-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        .score-title { font-size: 18px; font-weight: 900; color: #0f172a; }
+        .score-sub { font-size: 12px; color: #475569; font-weight: 600; }
+        #score-svg { width: 100%; min-width: 820px; height: auto; display: block; }
+
+        /* MIXER & REAL SAMPLES GRID */
+        .bottom-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 14px;
+        }
+        .panel-card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .panel-title {
+            font-size: 11px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: #93c5fd;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .inst-row {
+            display: grid;
+            grid-template-columns: 140px 1fr auto auto;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid #334155;
+            border-radius: 8px;
+        }
+        .inst-name { font-size: 12px; font-weight: 800; color: #f8fafc; }
+        .inst-row input[type=range] { width: 100%; accent-color: var(--emerald); }
+        .mini-toggle {
+            width: 28px;
+            height: 26px;
+            border-radius: 6px;
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: #cbd5e1;
+            font-weight: 900;
+            font-size: 11px;
+            cursor: pointer;
+        }
+        .mini-toggle.is-solo { background: #f59e0b; border-color: #fbbf24; color: #0f172a; }
+        .mini-toggle.is-mute { background: #ef4444; border-color: #f87171; color: #fff; }
+
+        .sample-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+            gap: 8px;
+        }
+        .sample-chip {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 8px 10px;
+        }
+        .sample-chip-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            font-weight: 800;
+        }
+        .sample-status { font-size: 10px; color: #94a3b8; }
+        .sample-status.loaded { color: #34d399; font-weight: 700; }
+        .sample-actions { display: flex; gap: 5px; }
+        .sample-btn {
+            flex: 1;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 4px 6px;
+            border-radius: 5px;
+            border: 1px solid #475569;
+            background: #1e293b;
+            color: #e2e8f0;
+            cursor: pointer;
+        }
+        .sample-btn:hover { background: #334155; }
+        .legend-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-size: 11px;
+            color: #475569;
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px solid #e2e8f0;
+            font-weight: 600;
+        }
+        .legend-bar strong { color: #0f172a; }
+    </style>
+</head>
+<body>
+<div class="shell">
+    <div class="preview-banner">
+        <div>
+            <h1>🥁 MUESTRA INTERACTIVA — Módulo «Bases de Percusión» (Caribe Colombiano)</h1>
+            <p>Prototipo independiente de prueba (tu app principal no ha sido modificada). Prueba la partitura multi-instrumento, Solo/Mute y carga de audios reales.</p>
+        </div>
+        <span class="badge">Vista Previa · 2 Ritmos de Muestra</span>
+    </div>
+
+    <div class="toolbar">
+        <div class="group">
+            <button type="button" id="btn-play" class="btn btn-play">▶ INICIAR</button>
+            <button type="button" class="btn active" data-rhythm="cumbia">Corte 22 · Cumbia (Millo)</button>
+            <button type="button" class="btn" data-rhythm="tambora">Corte 10 · Tambora</button>
+        </div>
+        <div class="group">
+            <label style="font-size:11px; font-weight:800; color:#94a3b8;">Variación:</label>
+            <select id="select-var">
+                <option value="base">Base Principal</option>
+                <option value="var1">Variación 1</option>
+            </select>
+            <div class="bpm-box">
+                <span style="color:#94a3b8; font-size:11px;">BPM</span>
+                <input type="range" id="bpm-slider" min="50" max="175" value="100" />
+                <span id="bpm-val" style="min-width:34px; text-align:right; color:#60a5fa;">100</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- PARTITURA MULTI-INSTRUMENTO EXACTA AL PDF -->
+    <div class="score-card">
+        <div class="score-meta">
+            <div>
+                <div id="score-title" class="score-title">Corte 22. RITMO DE CUMBIA</div>
+                <div id="score-sub" class="score-sub">Formato instrumental de Millo · Compás Alla Breve (¢) · 100 pulsos por minuto</div>
+            </div>
+            <div style="font-size:11px; font-weight:800; color:#059669;">Cursor sincronizado en los 4 instrumentos</div>
+        </div>
+        <svg id="score-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="legend-bar">
+            <span><strong>D / I</strong> = Mano Derecha / Izquierda</span>
+            <span><strong>●</strong> = Parche abierto</span>
+            <span><strong>×</strong> = Madera / Aro</span>
+            <span><strong>⊗</strong> = Parche tapado / quemao</span>
+            <span><strong>A</strong> = Abierto</span>
+            <span><strong>B</strong> = Bajoneo</span>
+            <span><strong>Q</strong> = Quemao</span>
+            <span><strong>T</strong> = Tapao</span>
+            <span><strong>↓ ↑ ↻</strong> = Dirección Maraca / Guacho</span>
+        </div>
+    </div>
+
+    <div class="bottom-grid">
+        <!-- MEZCLADOR INDIVIDUAL POR INSTRUMENTO -->
+        <div class="panel-card">
+            <div class="panel-title">
+                <span>Mezclador por Instrumento (Solo / Mute)</span>
+                <span style="font-size:10px; color:#94a3b8; font-weight:600;">Silencia 1 instrumento para tocarlo tú</span>
+            </div>
+            <div id="mixer-list" style="display:flex; flex-direction:column; gap:7px;"></div>
+        </div>
+
+        <!-- CARGADOR DE AUDIOS REALES POR GOLPE -->
+        <div class="panel-card">
+            <div class="panel-title">
+                <span>Audios Reales (Samples .wav / .mp3 por golpe)</span>
+                <span style="font-size:10px; color:#34d399; font-weight:700;">Respaldo físico automático activo</span>
+            </div>
+            <p style="font-size:11px; color:#cbd5e1; line-height:1.4;">
+                Puedes cargar un audio real corto para cualquier golpe y escucharlo al instante a cualquier BPM sin distorsión. Si no cargas uno, suena el sintetizador físico de respaldo.
+            </p>
+            <div id="sample-grid" class="sample-grid"></div>
+        </div>
+    </div>
+</div>
+
+<input type="file" id="sample-file-input" accept="audio/*" style="display:none;" />
+
+<script>
+(() => {
+    'use strict';
+
+    // =========================================================================
+    // DATOS DE LOS 2 RITMOS DE MUESTRA (FIELES A LAS PÁGS. 4 Y 10 DEL PDF)
+    // Grilla de 16 corcheas = 2 compases en Alla Breve (¢ / 2/2, 8 corcheas/compás)
+    // =========================================================================
+    const RHYTHMS = {
+        cumbia: {
+            title: 'Corte 22. RITMO DE CUMBIA',
+            subtitle: 'Formato instrumental de Millo · Referencia: Dos Colombias · Compás Alla Breve (¢)',
+            defaultBpm: 100,
+            timeSig: 'cut',
+            stepsPerBar: 8, // 8 corcheas por compás
+            bars: 2,
+            variations: {
+                base: 'Base Principal (PDF pág. 36)',
+                var1: 'Variación 1 · Tambor Alegre + Llamador'
+            },
+            instruments: [
+                {
+                    id: 'guacho',
+                    name: 'Guacho',
+                    vol: 0.72,
+                    steps: {
+                        // 16 posiciones (0..15) = 2 compases de 8 corcheas
+                        base: [
+                            { pos: 0, head: 'normal', arrow: '↓', sound: 'guacho_down', dur: 2 },
+                            { pos: 2, head: 'normal', arrow: '↻', sound: 'guacho_up',   dur: 2, slurToNext: true },
+                            { pos: 4, head: 'normal', arrow: '↓', sound: 'guacho_down', dur: 2 },
+                            { pos: 6, head: 'normal', arrow: '↻', sound: 'guacho_up',   dur: 2, slurToNext: true },
+                            { pos: 8, head: 'normal', arrow: '↓', sound: 'guacho_down', dur: 2 },
+                            { pos: 10, head: 'normal', arrow: '↻', sound: 'guacho_up',  dur: 2, slurToNext: true },
+                            { pos: 12, head: 'normal', arrow: '↓', sound: 'guacho_down', dur: 2 },
+                            { pos: 14, head: 'normal', arrow: '↻', sound: 'guacho_up',  dur: 2, slurToNext: true }
+                        ]
+                    }
+                },
+                {
+                    id: 'llamador',
+                    name: 'Tambor Llamador',
+                    vol: 0.88,
+                    steps: {
+                        base: [
+                            { pos: 0, rest: true, dur: 2 },
+                            { pos: 2, head: 'normal', sound: 'llamador', dur: 2 },
+                            { pos: 4, rest: true, dur: 2 },
+                            { pos: 6, head: 'normal', sound: 'llamador', dur: 2 },
+                            { pos: 8, rest: true, dur: 2 },
+                            { pos: 10, head: 'normal', sound: 'llamador', dur: 2 },
+                            { pos: 12, rest: true, dur: 2 },
+                            { pos: 14, head: 'normal', sound: 'llamador', dur: 2 }
+                        ],
+                        var1: [
+                            { pos: 0, rest: true, dur: 1 },
+                            { pos: 1, head: 'normal', hand: 'I', label: 'T', sound: 'alegre_tapao', dur: 1 },
+                            { pos: 2, head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'llamador', dur: 2 },
+                            { pos: 4, rest: true, dur: 1 },
+                            { pos: 5, head: 'normal', hand: 'I', label: 'T', sound: 'alegre_tapao', dur: 1 },
+                            { pos: 6, head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'llamador', dur: 2 },
+                            { pos: 8, rest: true, dur: 1 },
+                            { pos: 9, head: 'normal', hand: 'I', label: 'T', sound: 'alegre_tapao', dur: 1 },
+                            { pos: 10, head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'llamador', dur: 2 },
+                            { pos: 12, rest: true, dur: 1 },
+                            { pos: 13, head: 'normal', hand: 'I', label: 'T', sound: 'alegre_tapao', dur: 1 },
+                            { pos: 14, head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'llamador', dur: 2 }
+                        ]
+                    }
+                },
+                {
+                    id: 'tambora',
+                    name: 'Tambora',
+                    vol: 0.95,
+                    steps: {
+                        base: [
+                            { pos: 0, head: 'x',      line: -1, hand: 'I', sound: 'tambora_madera', dur: 2 },
+                            { pos: 2, head: 'muted',  line: 1,  hand: 'D', sound: 'tambora_tapao',  dur: 1, beam: 1 },
+                            { pos: 3, head: 'muted',  line: 1,  hand: 'D', sound: 'tambora_tapao',  dur: 1, beam: 1 },
+                            { pos: 4, head: 'x',      line: -1, hand: 'I', sound: 'tambora_madera', dur: 2 },
+                            { pos: 6, head: 'muted',  line: 1,  hand: 'D', sound: 'tambora_tapao',  dur: 1, beam: 2 },
+                            { pos: 7, head: 'muted',  line: 1,  hand: 'D', sound: 'tambora_tapao',  dur: 1, beam: 2 },
+                            { pos: 8, head: 'x',      line: -1, hand: 'I', sound: 'tambora_madera', dur: 2 },
+                            { pos: 10, head: 'muted', line: 1,  hand: 'D', sound: 'tambora_tapao',  dur: 1, beam: 3 },
+                            { pos: 11, head: 'muted', line: 1,  hand: 'D', sound: 'tambora_tapao',  dur: 1, beam: 3 },
+                            { pos: 12, head: 'x',     line: -1, hand: 'I', sound: 'tambora_madera', dur: 2 },
+                            { pos: 14, head: 'normal',line: 1,  hand: 'D', acc: true, sound: 'tambora_parche', dur: 2 }
+                        ]
+                    }
+                },
+                {
+                    id: 'alegre',
+                    name: 'Tambor Alegre',
+                    vol: 0.9,
+                    steps: {
+                        base: [
+                            { pos: 0,  head: 'normal', hand: 'D', label: 'Q', sound: 'alegre_quemao',  dur: 1, beam: 1 },
+                            { pos: 1,  head: 'normal', hand: 'I', label: 'A', sound: 'alegre_abierto', dur: 1, beam: 1 },
+                            { pos: 2,  head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 1 },
+                            { pos: 3,  head: 'normal', hand: 'I', label: 'T', sound: 'alegre_tapao',   dur: 1, beam: 1 },
+                            { pos: 4,  head: 'normal', hand: 'D', label: 'Q', sound: 'alegre_quemao',  dur: 1, beam: 2 },
+                            { pos: 5,  head: 'normal', hand: 'I', label: 'A', sound: 'alegre_abierto', dur: 1, beam: 2 },
+                            { pos: 6,  head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 2 },
+                            { pos: 7,  head: 'normal', hand: 'I', label: 'T', sound: 'alegre_tapao',   dur: 1, beam: 2 },
+                            { pos: 8,  head: 'normal', hand: 'D', label: 'Q', sound: 'alegre_quemao',  dur: 1, beam: 3 },
+                            { pos: 9,  head: 'normal', hand: 'I', label: 'A', sound: 'alegre_abierto', dur: 1, beam: 3 },
+                            { pos: 10, head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 3 },
+                            { pos: 11, head: 'normal', hand: 'I', label: 'T', sound: 'alegre_tapao',   dur: 1, beam: 3 },
+                            { pos: 12, head: 'normal', hand: 'D', label: 'Q', sound: 'alegre_quemao',  dur: 1, beam: 4 },
+                            { pos: 13, head: 'normal', hand: 'I', label: 'A', sound: 'alegre_abierto', dur: 1, beam: 4 },
+                            { pos: 14, head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 4 },
+                            { pos: 15, head: 'normal', hand: 'I', label: 'T', sound: 'alegre_tapao',   dur: 1, beam: 4 }
+                        ],
+                        var1: [
+                            { pos: 0,  head: 'normal', hand: 'D', label: 'Q', sound: 'alegre_quemao',  dur: 1, beam: 1 },
+                            { pos: 1,  head: 'normal', hand: 'I', label: 'A', sound: 'alegre_abierto', dur: 1, beam: 1 },
+                            { pos: 2,  head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 1 },
+                            { pos: 3,  head: 'normal', hand: 'I', label: 'Q', sound: 'alegre_quemao',  dur: 1, beam: 1 },
+                            { pos: 4,  head: 'normal', hand: 'D', label: 'Q', sound: 'alegre_quemao',  dur: 1, beam: 2 },
+                            { pos: 5,  head: 'normal', hand: 'I', label: 'A', sound: 'alegre_abierto', dur: 1, beam: 2 },
+                            { pos: 6,  head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 2 },
+                            { pos: 7,  head: 'normal', hand: 'I', label: 'T', sound: 'alegre_tapao',   dur: 1, beam: 2 },
+                            { pos: 8,  head: 'normal', hand: 'D', label: 'Q', sound: 'alegre_quemao',  dur: 1, beam: 3 },
+                            { pos: 9,  head: 'normal', hand: 'I', label: 'A', sound: 'alegre_abierto', dur: 1, beam: 3 },
+                            { pos: 10, head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 3 },
+                            { pos: 11, head: 'normal', hand: 'I', label: 'Q', sound: 'alegre_quemao',  dur: 1, beam: 3 },
+                            { pos: 12, head: 'normal', hand: 'D', label: 'Q', sound: 'alegre_quemao',  dur: 1, beam: 4 },
+                            { pos: 13, head: 'normal', hand: 'I', label: 'A', sound: 'alegre_abierto', dur: 1, beam: 4 },
+                            { pos: 14, head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 4 },
+                            { pos: 15, head: 'normal', hand: 'I', label: 'T', sound: 'alegre_tapao',   dur: 1, beam: 4 }
+                        ]
+                    }
+                }
+            ]
+        },
+
+        tambora: {
+            title: 'Corte 10. RITMO DE TAMBORA',
+            subtitle: 'Formato instrumental de Tambora · Referencia: Sombrerito Blanco · Compás Alla Breve (¢)',
+            defaultBpm: 128,
+            timeSig: 'cut',
+            stepsPerBar: 8,
+            bars: 2,
+            variations: {
+                base: 'Base Principal (PDF pág. 30)',
+                var1: 'Variación 1 · Tambora + Currulao'
+            },
+            instruments: [
+                {
+                    id: 'palmas',
+                    name: 'Palmas y Tablas',
+                    vol: 0.75,
+                    steps: {
+                        base: [
+                            { pos: 0, head: 'normal', acc: true, sound: 'palmas', dur: 2 },
+                            { pos: 2, rest: true, dur: 2 },
+                            { pos: 4, head: 'normal', acc: true, sound: 'palmas', dur: 2 },
+                            { pos: 6, rest: true, dur: 2 },
+                            { pos: 8, head: 'normal', acc: true, sound: 'palmas', dur: 2 },
+                            { pos: 10, rest: true, dur: 2 },
+                            { pos: 12, head: 'normal', acc: true, sound: 'palmas', dur: 2 },
+                            { pos: 14, rest: true, dur: 2 }
+                        ]
+                    }
+                },
+                {
+                    id: 'maracas',
+                    name: 'Maracas (D / I)',
+                    vol: 0.68,
+                    steps: {
+                        base: [
+                            { pos: 0, head: 'normal', arrow: '↓', sound: 'guacho_down', dur: 2 },
+                            { pos: 2, head: 'normal', arrow: '↻', sound: 'guacho_up',   dur: 2, slurToNext: true },
+                            { pos: 4, head: 'normal', arrow: '↓', sound: 'guacho_down', dur: 2 },
+                            { pos: 6, head: 'normal', arrow: '↻', sound: 'guacho_up',   dur: 2, slurToNext: true },
+                            { pos: 8, head: 'normal', arrow: '↓', sound: 'guacho_down', dur: 2 },
+                            { pos: 10, head: 'normal', arrow: '↻', sound: 'guacho_up',  dur: 2, slurToNext: true },
+                            { pos: 12, head: 'normal', arrow: '↓', sound: 'guacho_down', dur: 2 },
+                            { pos: 14, head: 'normal', arrow: '↻', sound: 'guacho_up',  dur: 2, slurToNext: true }
+                        ]
+                    }
+                },
+                {
+                    id: 'tambora',
+                    name: 'Tambora',
+                    vol: 0.95,
+                    steps: {
+                        base: [
+                            { pos: 0, head: 'normal', line: 1, hand: 'D', acc: true, sound: 'tambora_parche', dur: 2 },
+                            { pos: 2, rest: true, dur: 1 },
+                            { pos: 3, head: 'muted',  line: -1, hand: 'D', sound: 'tambora_tapao',  dur: 1 },
+                            { pos: 4, rest: true, dur: 1 },
+                            { pos: 5, head: 'normal', line: 1, hand: 'I', sound: 'tambora_parche', dur: 1 },
+                            { pos: 6, head: 'normal', line: 1, hand: 'D', acc: true, sound: 'tambora_parche', dur: 2 },
+                            { pos: 8, rest: true, dur: 2 },
+                            { pos: 10, rest: true, dur: 1 },
+                            { pos: 11, head: 'normal', line: 1, hand: 'I', sound: 'tambora_parche', dur: 1 },
+                            { pos: 12, head: 'normal', line: 1, hand: 'D', acc: true, sound: 'tambora_parche', dur: 2 },
+                            { pos: 14, rest: true, dur: 1 },
+                            { pos: 15, head: 'normal', line: 1, hand: 'I', sound: 'tambora_parche', dur: 1 }
+                        ],
+                        var1: [
+                            { pos: 0, head: 'normal', line: 1, hand: 'D', acc: true, sound: 'tambora_parche', dur: 2 },
+                            { pos: 2, rest: true, dur: 1 },
+                            { pos: 3, head: 'muted',  line: -1, hand: 'D', sound: 'tambora_tapao', dur: 1 },
+                            { pos: 4, rest: true, dur: 1 },
+                            { pos: 5, head: 'normal', line: 1, hand: 'I', sound: 'tambora_parche', dur: 1 },
+                            { pos: 6, head: 'normal', line: 1, hand: 'D', acc: true, sound: 'tambora_parche', dur: 2 },
+                            { pos: 8, rest: true, dur: 2 },
+                            { pos: 10, rest: true, dur: 1 },
+                            { pos: 11, head: 'normal', line: 1, hand: 'I', sound: 'tambora_parche', dur: 1 },
+                            { pos: 12, head: 'normal', line: 1, hand: 'D', acc: true, sound: 'tambora_parche', dur: 2 },
+                            { pos: 14, head: 'normal', line: 1, hand: 'D', sound: 'tambora_parche', dur: 1, beam: 4 },
+                            { pos: 15, head: 'normal', line: 1, hand: 'I', sound: 'tambora_parche', dur: 1, beam: 4 }
+                        ]
+                    }
+                },
+                {
+                    id: 'currulao',
+                    name: 'Currulao (Alegre)',
+                    vol: 0.9,
+                    steps: {
+                        base: [
+                            { pos: 0,  head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 1 },
+                            { pos: 1,  head: 'normal', hand: 'I', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 1 },
+                            { pos: 2,  head: 'normal', hand: 'D', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 1 },
+                            { pos: 3,  head: 'normal', hand: 'I', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 1 },
+                            { pos: 4,  head: 'normal', hand: 'D', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 2 },
+                            { pos: 5,  head: 'normal', hand: 'I', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 2 },
+                            { pos: 6,  head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 2 },
+                            { pos: 7,  head: 'normal', hand: 'I', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 2 },
+                            { pos: 8,  head: 'normal', hand: 'D', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 3 },
+                            { pos: 9,  head: 'normal', hand: 'I', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 3 },
+                            { pos: 10, head: 'normal', hand: 'D', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 3 },
+                            { pos: 11, head: 'normal', hand: 'I', label: 'A', sound: 'alegre_abierto', dur: 1, beam: 3 },
+                            { pos: 12, head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 4 },
+                            { pos: 13, head: 'normal', hand: 'I', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 4 },
+                            { pos: 14, head: 'normal', hand: 'D', label: 'A', sound: 'alegre_abierto', dur: 1, beam: 4 },
+                            { pos: 15, head: 'normal', hand: 'I', label: 'A', sound: 'alegre_abierto', dur: 1, beam: 4 }
+                        ],
+                        var1: [
+                            { pos: 0,  head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 1 },
+                            { pos: 1,  head: 'normal', hand: 'I', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 1 },
+                            { pos: 2,  head: 'normal', hand: 'D', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 1 },
+                            { pos: 3,  head: 'normal', hand: 'I', label: 'Q', acc: true, sound: 'alegre_quemao',  dur: 1, beam: 1 },
+                            { pos: 4,  head: 'normal', hand: 'D', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 2 },
+                            { pos: 5,  head: 'normal', hand: 'I', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 2 },
+                            { pos: 6,  head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 2 },
+                            { pos: 7,  head: 'normal', hand: 'I', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 2 },
+                            { pos: 8,  head: 'normal', hand: 'D', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 3 },
+                            { pos: 9,  head: 'normal', hand: 'I', label: 'Q', acc: true, sound: 'alegre_quemao',  dur: 1, beam: 3 },
+                            { pos: 10, head: 'normal', hand: 'D', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 3 },
+                            { pos: 11, head: 'normal', hand: 'I', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 3 },
+                            { pos: 12, head: 'normal', hand: 'D', label: 'A', acc: true, sound: 'alegre_abierto', dur: 1, beam: 4 },
+                            { pos: 13, head: 'normal', hand: 'I', label: 'B', sound: 'alegre_bajo',    dur: 1, beam: 4 },
+                            { pos: 14, head: 'normal', hand: 'D', label: 'A', sound: 'alegre_abierto', dur: 1, beam: 4 },
+                            { pos: 15, head: 'normal', hand: 'I', label: 'A', sound: 'alegre_abierto', dur: 1, beam: 4 }
+                        ]
+                    }
+                }
+            ]
+        }
+    };
+
+    const SAMPLE_SLOTS = [
+        { key: 'tambora_parche', label: 'Tambora · Parche (●)' },
+        { key: 'tambora_madera', label: 'Tambora · Madera (×)' },
+        { key: 'tambora_tapao',  label: 'Tambora · Tapao (⊗)' },
+        { key: 'alegre_abierto', label: 'Alegre · Abierto (A)' },
+        { key: 'alegre_quemao',  label: 'Alegre · Quemao (Q)' },
+        { key: 'alegre_bajo',    label: 'Alegre · Bajoneo (B)' },
+        { key: 'alegre_tapao',   label: 'Alegre · Tapao (T)' },
+        { key: 'llamador',       label: 'Tambor Llamador' },
+        { key: 'guacho_down',    label: 'Guacho / Maraca (↓)' },
+        { key: 'guacho_up',      label: 'Guacho / Maraca (↻)' },
+        { key: 'palmas',         label: 'Palmas / Tablas' }
+    ];
+
+    // Estado
+    let currentRhythmKey = 'cumbia';
+    let currentVar = 'base';
+    let bpm = 100;
+    let isPlaying = false;
+    let stepIdx = 0;
+    let timerId = null;
+    let nextTime = 0;
+    let audioCtx = null;
+    let noiseBuffer = null;
+    const customBuffers = {}; // key -> { buffer, fileName }
+    const mixState = {}; // instId -> { vol, mute, solo }
+
+    function initMixState() {
+        const r = RHYTHMS[currentRhythmKey];
+        r.instruments.forEach((inst) => {
+            if (!mixState[inst.id]) {
+                mixState[inst.id] = { vol: inst.vol, mute: false, solo: false };
+            }
+        });
+    }
+
+    function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        if (!noiseBuffer) {
+            const len = Math.floor(audioCtx.sampleRate * 0.25);
+            noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+            const ch = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+        }
+    }
+
+    // Motor de audio: usa SAMPLE REAL si está cargado, si no usa síntesis física de percusión del Caribe
+    function playStroke(soundKey, time, gainVal) {
+        if (!audioCtx || gainVal <= 0.01) return;
+
+        if (customBuffers[soundKey]) {
+            const src = audioCtx.createBufferSource();
+            src.buffer = customBuffers[soundKey].buffer;
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(gainVal, time);
+            src.connect(g);
+            g.connect(audioCtx.destination);
+            src.start(time);
+            return;
+        }
+
+        // Síntesis física de respaldo diferenciada por instrumento y golpe
+        const makeNoise = (freq, q, dur, amp, type = 'bandpass') => {
+            const src = audioCtx.createBufferSource();
+            src.buffer = noiseBuffer;
+            const flt = audioCtx.createBiquadFilter();
+            flt.type = type;
+            flt.frequency.setValueAtTime(freq, time);
+            flt.Q.setValueAtTime(q, time);
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.001, time);
+            g.gain.linearRampToValueAtTime(amp * gainVal, time + 0.002);
+            g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+            src.connect(flt);
+            flt.connect(g);
+            g.connect(audioCtx.destination);
+            src.start(time);
+            src.stop(time + dur + 0.01);
+        };
+
+        const makeDrum = (fStart, fEnd, dur, amp, wave = 'sine') => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = wave;
+            osc.frequency.setValueAtTime(fStart, time);
+            osc.frequency.exponentialRampToValueAtTime(fEnd, time + dur * 0.7);
+            g.gain.setValueAtTime(0.001, time);
+            g.gain.linearRampToValueAtTime(amp * gainVal, time + 0.003);
+            g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(time);
+            osc.stop(time + dur + 0.01);
+        };
+
+        switch (soundKey) {
+            case 'tambora_parche':
+                makeDrum(118, 52, 0.24, 0.95, 'sine');
+                makeNoise(220, 1.2, 0.035, 0.25);
+                break;
+            case 'tambora_tapao':
+                makeDrum(138, 72, 0.11, 0.72, 'triangle');
+                makeNoise(520, 2.0, 0.025, 0.28);
+                break;
+            case 'tambora_madera':
+                makeDrum(1180, 740, 0.04, 0.75, 'triangle');
+                makeNoise(2800, 3.0, 0.022, 0.45);
+                break;
+            case 'llamador':
+                makeDrum(290, 215, 0.11, 0.8, 'triangle');
+                makeNoise(1400, 2.2, 0.02, 0.3);
+                break;
+            case 'alegre_abierto':
+                makeDrum(340, 240, 0.14, 0.78, 'sine');
+                makeNoise(1800, 1.8, 0.02, 0.28);
+                break;
+            case 'alegre_quemao':
+                makeDrum(620, 360, 0.06, 0.55, 'triangle');
+                makeNoise(3100, 2.5, 0.038, 0.78);
+                break;
+            case 'alegre_bajo':
+                makeDrum(165, 92, 0.16, 0.82, 'sine');
+                break;
+            case 'alegre_tapao':
+                makeDrum(260, 175, 0.06, 0.48, 'triangle');
+                makeNoise(950, 2.0, 0.022, 0.25);
+                break;
+            case 'guacho_down':
+                makeNoise(5800, 1.2, 0.055, 0.42, 'highpass');
+                break;
+            case 'guacho_up':
+                makeNoise(7200, 1.4, 0.095, 0.28, 'highpass');
+                break;
+            case 'palmas':
+                makeNoise(1450, 1.1, 0.055, 0.65);
+                makeNoise(2600, 1.6, 0.032, 0.4);
+                break;
+        }
+    }
+
+    function getStepsFor(inst) {
+        return inst.steps[currentVar] || inst.steps.base;
+    }
+
+    function isInstAudible(instId) {
+        const r = RHYTHMS[currentRhythmKey];
+        const anySolo = r.instruments.some((i) => mixState[i.id]?.solo);
+        const st = mixState[instId];
+        if (!st || st.mute) return false;
+        if (anySolo && !st.solo) return false;
+        return true;
+    }
+
+    // =========================================================================
+    // RENDERIZADO SVG MULTI-PENTAGRAMA CON GRAFÍA EXACTA DEL PDF
+    // =========================================================================
+    const stepXCoords = [];
+
+    function renderScore() {
+        const r = RHYTHMS[currentRhythmKey];
+        document.getElementById('score-title').textContent = r.title;
+        document.getElementById('score-sub').textContent = `${r.subtitle} · ${bpm} pulsos por minuto`;
+
+        const svg = document.getElementById('score-svg');
+        const SVG_W = 1040;
+        const LEFT_LABEL_W = 132;
+        const SIG_W = 54;
+        const START_X = LEFT_LABEL_W + SIG_W;
+        const END_X = SVG_W - 28;
+        const USABLE_W = END_X - START_X;
+        const TOTAL_STEPS = r.stepsPerBar * r.bars;
+        const STEP_W = USABLE_W / TOTAL_STEPS;
+        const ROW_H = 104;
+        const TOP_PAD = 18;
+        const TOTAL_H = TOP_PAD + r.instruments.length * ROW_H + 14;
+
+        stepXCoords.length = 0;
+        for (let i = 0; i < TOTAL_STEPS; i++) {
+            stepXCoords.push(START_X + i * STEP_W + STEP_W * 0.46);
+        }
+
+        let html = '';
+        const firstStaffY = TOP_PAD + 52;
+        const lastStaffY = TOP_PAD + (r.instruments.length - 1) * ROW_H + 52;
+
+        // Corchete de ensamble a la izquierda
+        html += `<path d="M ${LEFT_LABEL_W + 4} ${firstStaffY - 22} L ${LEFT_LABEL_W - 4} ${firstStaffY - 22} L ${LEFT_LABEL_W - 4} ${lastStaffY + 22} L ${LEFT_LABEL_W + 4} ${lastStaffY + 22}" fill="none" stroke="#0f172a" stroke-width="2.6" />`;
+
+        // Barras divisorias verticales de compás (atraviesan todo el ensamble)
+        const barMidX = START_X + r.stepsPerBar * STEP_W;
+        html += `<line x1="${LEFT_LABEL_W + 4}" y1="${firstStaffY - 18}" x2="${LEFT_LABEL_W + 4}" y2="${lastStaffY + 18}" stroke="#0f172a" stroke-width="1.8" />`;
+        html += `<line x1="${barMidX}" y1="${firstStaffY - 18}" x2="${barMidX}" y2="${lastStaffY + 18}" stroke="#0f172a" stroke-width="1.8" />`;
+        // Doble barra final de repetición
+        html += `<line x1="${END_X - 7}" y1="${firstStaffY - 18}" x2="${END_X - 7}" y2="${lastStaffY + 18}" stroke="#0f172a" stroke-width="1.6" />`;
+        html += `<line x1="${END_X}" y1="${firstStaffY - 18}" x2="${END_X}" y2="${lastStaffY + 18}" stroke="#0f172a" stroke-width="4.2" />`;
+
+        // Etiquetas Comp. 1 / Comp. 2
+        html += `<text x="${START_X + 6}" y="13" font-size="10" font-weight="800" fill="#64748b">Compás 1</text>`;
+        html += `<text x="${barMidX + 8}" y="13" font-size="10" font-weight="800" fill="#64748b">Compás 2</text>`;
+
+        r.instruments.forEach((inst, rowIdx) => {
+            const staffY = TOP_PAD + rowIdx * ROW_H + 52;
+            const audible = isInstAudible(inst.id);
+            const rowOpacity = audible ? 1 : 0.3;
+
+            html += `<g opacity="${rowOpacity}">`;
+            // Nombre del instrumento
+            html += `<text x="${LEFT_LABEL_W - 12}" y="${staffY + 4}" text-anchor="end" font-size="12" font-weight="800" fill="#0f172a">${inst.name}</text>`;
+            // Línea principal de percusión
+            html += `<line x1="${LEFT_LABEL_W + 4}" y1="${staffY}" x2="${END_X}" y2="${staffY}" stroke="#334155" stroke-width="1.7" />`;
+
+            // Clave neutra de percusión (‖)
+            const clefX = LEFT_LABEL_W + 15;
+            html += `<rect x="${clefX}" y="${staffY - 10}" width="3.5" height="20" fill="#0f172a" />`;
+            html += `<rect x="${clefX + 6}" y="${staffY - 10}" width="3.5" height="20" fill="#0f172a" />`;
+
+            // Compás Alla Breve (¢)
+            const sigX = LEFT_LABEL_W + 39;
+            html += `<text x="${sigX}" y="${staffY + 9}" text-anchor="middle" font-family="Georgia, serif" font-size="26" font-weight="700" fill="#0f172a">C</text>`;
+            html += `<line x1="${sigX + 0.5}" y1="${staffY - 15}" x2="${sigX + 0.5}" y2="${staffY + 15}" stroke="#0f172a" stroke-width="2" />`;
+
+            // Puntos de repetición al final
+            html += `<circle cx="${END_X - 14}" cy="${staffY - 6}" r="2.2" fill="#0f172a" />`;
+            html += `<circle cx="${END_X - 14}" cy="${staffY + 6}" r="2.2" fill="#0f172a" />`;
+
+            const events = getStepsFor(inst);
+            // Agrupar barras (beams) de corcheas
+            const beamGroups = {};
+            events.forEach((ev) => {
+                if (ev.beam) {
+                    if (!beamGroups[ev.beam]) beamGroups[ev.beam] = [];
+                    beamGroups[ev.beam].push(ev);
+                }
+            });
+
+            Object.values(beamGroups).forEach((grp) => {
+                if (grp.length < 2) return;
+                const x1 = stepXCoords[grp[0].pos] + 5;
+                const x2 = stepXCoords[grp[grp.length - 1].pos] + 5;
+                const beamY = staffY - 29;
+                html += `<line x1="${x1}" y1="${beamY}" x2="${x2}" y2="${beamY}" stroke="#0f172a" stroke-width="4.2" />`;
+            });
+
+            events.forEach((ev) => {
+                const cx = stepXCoords[ev.pos];
+                if (ev.rest) {
+                    if (ev.dur >= 2) {
+                        // Silencio de negra
+                        html += `<path d="M ${cx - 2.5} ${staffY - 12} L ${cx + 3.5} ${staffY - 4} L ${cx - 2.5} ${staffY + 2} C ${cx + 3.5} ${staffY + 5}, ${cx + 3.5} ${staffY + 10}, ${cx - 1.5} ${staffY + 12}" fill="none" stroke="#475569" stroke-width="2.1" stroke-linecap="round" />`;
+                    } else {
+                        // Silencio de corchea
+                        html += `<line x1="${cx + 3}" y1="${staffY - 7}" x2="${cx - 2}" y2="${staffY + 9}" stroke="#475569" stroke-width="1.8" stroke-linecap="round" />`;
+                        html += `<circle cx="${cx - 2.5}" cy="${staffY - 5}" r="2.2" fill="#475569" />`;
+                    }
+                    return;
+                }
+
+                const ny = staffY + (ev.line ? ev.line * 7 : 0);
+                const stemTop = staffY - 29;
+                // Plica
+                html += `<line x1="${cx + 5}" y1="${ny}" x2="${cx + 5}" y2="${stemTop}" stroke="#0f172a" stroke-width="1.6" />`;
+                // Corchete si es corchea suelta
+                if (ev.dur === 1 && !ev.beam) {
+                    html += `<path d="M ${cx + 5} ${stemTop} Q ${cx + 15} ${stemTop + 6} ${cx + 12} ${stemTop + 17}" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round" />`;
+                }
+
+                // Cabeza diferenciada (normal ●, madera ×, parche tapao ⊗)
+                const noteId = `note-${inst.id}-${ev.pos}`;
+                if (ev.head === 'x') {
+                    html += `<g id="${noteId}">
+                        <line x1="${cx - 4.5}" y1="${ny - 4.5}" x2="${cx + 4.5}" y2="${ny + 4.5}" stroke="#0f172a" stroke-width="2.2" />
+                        <line x1="${cx + 4.5}" y1="${ny - 4.5}" x2="${cx - 4.5}" y2="${ny + 4.5}" stroke="#0f172a" stroke-width="2.2" />
+                    </g>`;
+                } else if (ev.head === 'muted') {
+                    html += `<g id="${noteId}">
+                        <circle cx="${cx}" cy="${ny}" r="5.2" fill="#ffffff" stroke="#0f172a" stroke-width="1.9" />
+                        <line x1="${cx - 3.6}" y1="${ny - 3.6}" x2="${cx + 3.6}" y2="${ny + 3.6}" stroke="#0f172a" stroke-width="1.6" />
+                        <line x1="${cx + 3.6}" y1="${ny - 3.6}" x2="${cx - 3.6}" y2="${ny + 3.6}" stroke="#0f172a" stroke-width="1.6" />
+                    </g>`;
+                } else {
+                    html += `<ellipse id="${noteId}" cx="${cx}" cy="${ny}" rx="5.8" ry="4.3" transform="rotate(-18 ${cx} ${ny})" fill="#0f172a" />`;
+                }
+
+                // Arco de enlace en Guacho / Maraca
+                if (ev.slurToNext && ev.pos + 2 < TOTAL_STEPS) {
+                    const nx = stepXCoords[ev.pos + 2];
+                    html += `<path d="M ${cx + 6} ${stemTop - 2} Q ${(cx + nx) / 2} ${stemTop - 13} ${nx + 2} ${stemTop - 2}" fill="none" stroke="#475569" stroke-width="1.4" />`;
+                }
+
+                // Mano arriba (D / I)
+                if (ev.hand) {
+                    html += `<text x="${cx}" y="${staffY - 35}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e293b">${ev.hand}</text>`;
+                }
+
+                // Flecha de Maraca / Guacho
+                if (ev.arrow) {
+                    html += `<text x="${cx}" y="${staffY + 23}" text-anchor="middle" font-size="16" font-weight="900" fill="#0f172a">${ev.arrow}</text>`;
+                }
+
+                // Letra de golpe abajo (A, B, Q, T)
+                if (ev.label) {
+                    html += `<text x="${cx}" y="${staffY + 22}" text-anchor="middle" font-size="11" font-weight="900" fill="${ev.acc ? '#dc2626' : '#0f172a'}">${ev.label}</text>`;
+                }
+
+                // Acento (>)
+                if (ev.acc) {
+                    const ay = ev.label ? staffY + 34 : staffY + 22;
+                    html += `<text x="${cx}" y="${ay}" text-anchor="middle" font-size="13" font-weight="900" fill="#dc2626">&gt;</text>`;
+                }
+            });
+
+            html += `</g>`;
+        });
+
+        // Cursor vertical sincronizado (atraviesa todos los instrumentos)
+        html += `<line id="playhead" x1="${stepXCoords[0]}" y1="${firstStaffY - 36}" x2="${stepXCoords[0]}" y2="${lastStaffY + 34}" stroke="#f59e0b" stroke-width="3" opacity="0" />`;
+
+        svg.setAttribute('viewBox', `0 0 ${SVG_W} ${TOTAL_H}`);
+        svg.innerHTML = html;
+    }
+
+    function renderMixer() {
+        const r = RHYTHMS[currentRhythmKey];
+        const el = document.getElementById('mixer-list');
+        el.innerHTML = r.instruments.map((inst) => {
+            const st = mixState[inst.id];
+            return `
+            <div class="inst-row">
+                <span class="inst-name">${inst.name}</span>
+                <input type="range" min="0" max="1" step="0.05" value="${st.vol}" data-vol="${inst.id}" />
+                <button type="button" class="mini-toggle ${st.solo ? 'is-solo' : ''}" data-solo="${inst.id}" title="Solo">S</button>
+                <button type="button" class="mini-toggle ${st.mute ? 'is-mute' : ''}" data-mute="${inst.id}" title="Silenciar">M</button>
+            </div>`;
+        }).join('');
+    }
+
+    function renderSampleGrid() {
+        const el = document.getElementById('sample-grid');
+        el.innerHTML = SAMPLE_SLOTS.map((slot) => {
+            const loaded = customBuffers[slot.key];
+            return `
+            <div class="sample-chip">
+                <div class="sample-chip-top">
+                    <span>${slot.label}</span>
+                </div>
+                <div class="sample-status ${loaded ? 'loaded' : ''}">
+                    ${loaded ? `✓ ${loaded.fileName}` : 'Síntesis física activa'}
+                </div>
+                <div class="sample-actions">
+                    <button type="button" class="sample-btn" data-test="${slot.key}">🔊 Probar</button>
+                    <button type="button" class="sample-btn" data-load="${slot.key}">📂 Audio real</button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    // =========================================================================
+    // SCHEDULER DE PRECISIÓN
+    // =========================================================================
+    function scheduleStep(idx, time) {
+        const r = RHYTHMS[currentRhythmKey];
+        r.instruments.forEach((inst) => {
+            if (!isInstAudible(inst.id)) return;
+            const st = mixState[inst.id];
+            const evs = getStepsFor(inst);
+            evs.forEach((ev) => {
+                if (!ev.rest && ev.pos === idx) {
+                    playStroke(ev.sound, time, st.vol * (ev.acc ? 1.15 : 0.85));
+                }
+            });
+        });
+
+        const delayMs = Math.max(0, (time - audioCtx.currentTime) * 1000);
+        setTimeout(() => {
+            if (!isPlaying) return;
+            const ph = document.getElementById('playhead');
+            if (ph && stepXCoords[idx] !== undefined) {
+                ph.setAttribute('x1', stepXCoords[idx]);
+                ph.setAttribute('x2', stepXCoords[idx]);
+                ph.setAttribute('opacity', '0.9');
+            }
+        }, delayMs);
+    }
+
+    function tick() {
+        const r = RHYTHMS[currentRhythmKey];
+        const totalSteps = r.stepsPerBar * r.bars;
+        // En Alla Breve (¢), 1 pulso = blanca = 4 corcheas -> 1 corchea = (60 / bpm) / 4
+        const stepDur = (60.0 / bpm) / 2;
+        while (nextTime < audioCtx.currentTime + 0.1) {
+            scheduleStep(stepIdx, nextTime);
+            nextTime += stepDur;
+            stepIdx = (stepIdx + 1) % totalSteps;
+        }
+    }
+
+    function togglePlay() {
+        const btn = document.getElementById('btn-play');
+        if (isPlaying) {
+            isPlaying = false;
+            clearInterval(timerId);
+            btn.classList.remove('playing');
+            btn.textContent = '▶ INICIAR';
+            const ph = document.getElementById('playhead');
+            if (ph) ph.setAttribute('opacity', '0');
+            return;
+        }
+        initAudio();
+        isPlaying = true;
+        stepIdx = 0;
+        nextTime = audioCtx.currentTime + 0.05;
+        timerId = setInterval(tick, 20);
+        btn.classList.add('playing');
+        btn.textContent = '⏹ DETENER';
+    }
+
+    function loadRhythm(key) {
+        currentRhythmKey = key;
+        currentVar = 'base';
+        const r = RHYTHMS[key];
+        bpm = r.defaultBpm;
+        document.getElementById('bpm-slider').value = bpm;
+        document.getElementById('bpm-val').textContent = bpm;
+        const sel = document.getElementById('select-var');
+        sel.innerHTML = Object.entries(r.variations)
+            .map(([k, lbl]) => `<option value="${k}">${lbl}</option>`)
+            .join('');
+        document.querySelectorAll('[data-rhythm]').forEach((b) =>
+            b.classList.toggle('active', b.dataset.rhythm === key)
+        );
+        initMixState();
+        renderMixer();
+        renderScore();
+    }
+
+    // =========================================================================
+    // EVENTOS
+    // =========================================================================
+    document.getElementById('btn-play').addEventListener('click', togglePlay);
+    document.querySelectorAll('[data-rhythm]').forEach((btn) => {
+        btn.addEventListener('click', () => loadRhythm(btn.dataset.rhythm));
+    });
+    document.getElementById('select-var').addEventListener('change', (e) => {
+        currentVar = e.target.value;
+        renderScore();
+    });
+    document.getElementById('bpm-slider').addEventListener('input', (e) => {
+        bpm = parseInt(e.target.value, 10);
+        document.getElementById('bpm-val').textContent = bpm;
+        document.getElementById('score-sub').textContent = `${RHYTHMS[currentRhythmKey].subtitle} · ${bpm} pulsos por minuto`;
+    });
+
+    document.getElementById('mixer-list').addEventListener('input', (e) => {
+        const id = e.target.dataset.vol;
+        if (id && mixState[id]) mixState[id].vol = parseFloat(e.target.value);
+    });
+    document.getElementById('mixer-list').addEventListener('click', (e) => {
+        const soloId = e.target.dataset.solo;
+        if (soloId && mixState[soloId]) {
+            mixState[soloId].solo = !mixState[soloId].solo;
+            if (mixState[soloId].solo) mixState[soloId].mute = false;
+            renderMixer();
+            renderScore();
+            return;
+        }
+        const muteId = e.target.dataset.mute;
+        if (muteId && mixState[muteId]) {
+            mixState[muteId].mute = !mixState[muteId].mute;
+            if (mixState[muteId].mute) mixState[muteId].solo = false;
+            renderMixer();
+            renderScore();
+        }
+    });
+
+    let pendingSampleKey = null;
+    const fileInput = document.getElementById('sample-file-input');
+    document.getElementById('sample-grid').addEventListener('click', (e) => {
+        const testKey = e.target.dataset.test;
+        if (testKey) {
+            initAudio();
+            playStroke(testKey, audioCtx.currentTime + 0.01, 0.9);
+            return;
+        }
+        const loadKey = e.target.dataset.load;
+        if (loadKey) {
+            pendingSampleKey = loadKey;
+            fileInput.click();
+        }
+    });
+    fileInput.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file || !pendingSampleKey) return;
+        initAudio();
+        try {
+            const arr = await file.arrayBuffer();
+            const buf = await audioCtx.decodeAudioData(arr);
+            customBuffers[pendingSampleKey] = { buffer: buf, fileName: file.name };
+            renderSampleGrid();
+            playStroke(pendingSampleKey, audioCtx.currentTime + 0.02, 0.9);
+        } catch {
+            alert('No se pudo decodificar este archivo de audio.');
+        }
+        e.target.value = '';
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+    });
+
+    initMixState();
+    renderMixer();
+    renderSampleGrid();
+    renderScore();
+})();
+</script>
+</body>
+</html>

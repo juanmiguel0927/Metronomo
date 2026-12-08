@@ -2473,6 +2473,140 @@ body.score-fullscreen #monitor-section.fs-tools-hidden .monitor-box {
     .fs-btn-play { min-width: 78px; }
 }
 
+/* Gamificación, Reporte de Evaluaciones y Reinicio por Nivel */
+.gamification-bar {
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.12), rgba(16, 185, 129, 0.1));
+    border: 1px solid rgba(59, 130, 246, 0.32);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.gamif-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.gamif-rank {
+    color: var(--accent-blue);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+body.dark-mode .gamif-rank { color: #93c5fd; }
+
+.gamif-stats {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.xp-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background-color: var(--bg-muted);
+    overflow: hidden;
+}
+
+.xp-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #3b82f6, #10b981, #f59e0b);
+    border-radius: 999px;
+    transition: width 0.35s ease;
+}
+
+.stage-reset-btn {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
+    padding: 1px 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.stage-reset-btn:hover {
+    color: var(--accent-red);
+    border-color: var(--accent-red);
+    background-color: rgba(239, 68, 68, 0.1);
+}
+
+.eval-report-box {
+    margin-top: 4px;
+    padding: 12px;
+    border-radius: 10px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 360px;
+    overflow-y: auto;
+}
+
+.badges-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+    gap: 7px;
+}
+
+.badge-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-subtle);
+    font-size: 11px;
+    opacity: 0.48;
+    filter: grayscale(0.8);
+}
+
+.badge-chip.unlocked {
+    opacity: 1;
+    filter: none;
+    border-color: rgba(245, 158, 11, 0.6);
+    background: rgba(245, 158, 11, 0.12);
+}
+
+.eval-report-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 7px 9px;
+    border-radius: 7px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-subtle);
+    font-size: 11px;
+}
+
+.eval-pill {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+.eval-pill.low  { background: rgba(239, 68, 68, 0.16); color: #ef4444; }
+.eval-pill.mid  { background: rgba(245, 158, 11, 0.18); color: #d97706; }
+.eval-pill.high { background: rgba(16, 185, 129, 0.18); color: #059669; }
+.eval-pill.none { background: var(--bg-muted); color: var(--text-muted); }
+
 /* Print / Export PDF Clean Sheet Music */
 .print-only-header { display: none; }
 

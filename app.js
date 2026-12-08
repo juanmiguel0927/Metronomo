@@ -1773,9 +1773,13 @@
         progressText: $('progress-text'),
         progressTimeText: $('progress-time-text'),
         progressBarFill: $('progress-bar-fill'),
+        gamificationBar: $('gamification-bar'),
         guidedNextSummary: $('guided-next-summary'),
         guidedStagesGrid: $('guided-stages-grid'),
         btnStartGuided: $('btn-start-guided'),
+        btnToggleEvalReport: $('btn-toggle-eval-report'),
+        btnResetGuidedAll: $('btn-reset-guided-all'),
+        guidedEvalReport: $('guided-eval-report'),
         curriculumFilters: $('curriculum-filters'),
         curriculumGrid: $('curriculum-grid'),
         partDivSelect: $('part-div-select'),
@@ -4664,13 +4668,213 @@
         return { stageSummaries, overallPct, currentStage, nextLessonId, allDone: !foundNext };
     }
 
+    const GAMIF_RANKS = [
+        { minXp: 0,    icon: '🎵', title: 'Iniciado Rítmico' },
+        { minXp: 250,  icon: '🥁', title: 'Aprendiz de Pulso' },
+        { minXp: 650,  icon: '🎼', title: 'Lector de Particiones' },
+        { minXp: 1200, icon: '⚡', title: 'Intérprete Polirrítmico' },
+        { minXp: 2000, icon: '🧭', title: 'Estratega Métrico' },
+        { minXp: 3200, icon: '🏆', title: 'Virtuoso del Ritmo' },
+        { minXp: 4800, icon: '👑', title: 'Maestro del Tiempo' }
+    ];
+
+    function computeGamification(status) {
+        let xp = Math.floor((progress.totalMinutes || 0) * 5) + (progress.streakDays || 0) * 25;
+        let evalCount = 0;
+        let silencePassed = 0;
+        const countedIds = new Set();
+
+        Object.entries(progress.evals || {}).forEach(([id, ev]) => {
+            if (!ev) return;
+            evalCount++;
+            countedIds.add(id);
+            if (ev.rating === 'high') xp += 100;
+            else if (ev.rating === 'mid') xp += 45;
+            else xp += 20;
+            if (ev.solkattu) xp += 15;
+            if (ev.pulse) xp += 15;
+            if (ev.silence) { xp += 15; silencePassed++; }
+        });
+
+        Object.entries(progress.mastered || {}).forEach(([id, ok]) => {
+            if (ok && !countedIds.has(id)) xp += 80;
+        });
+
+        status.stageSummaries.forEach((st) => {
+            if (st.pct === 100) xp += 200;
+        });
+
+        let curRankIdx = 0;
+        for (let i = 0; i < GAMIF_RANKS.length; i++) {
+            if (xp >= GAMIF_RANKS[i].minXp) curRankIdx = i;
+        }
+        const rank = GAMIF_RANKS[curRankIdx];
+        const nextRank = GAMIF_RANKS[curRankIdx + 1] || null;
+        const xpPct = nextRank
+            ? clamp(Math.round(((xp - rank.minXp) / (nextRank.minXp - rank.minXp)) * 100), 0, 100)
+            : 100;
+
+        const masteredTotal = Object.values(progress.mastered || {}).filter(Boolean).length;
+        const stagePct = (id) => (status.stageSummaries.find((s) => s.id === id) || {}).pct || 0;
+
+        const badges = [
+            { icon: '🎯', name: 'Primer Dominio',       desc: 'Domina 1 ejercicio',                 unlocked: masteredTotal >= 1 },
+            { icon: '🔥', name: 'Constancia 3 Días',    desc: 'Racha de 3 días seguidos',           unlocked: (progress.streakDays || 0) >= 3 },
+            { icon: '🗓️', name: 'Disciplina Semanal',   desc: 'Racha de 7 días seguidos',           unlocked: (progress.streakDays || 0) >= 7 },
+            { icon: '🧭', name: 'Guardián del Pulso',   desc: 'Supera 1 evaluación con silencio',   unlocked: silencePassed >= 1 },
+            { icon: '🥉', name: 'Nivel 1 Completo',     desc: 'Completa Nivel 1 (Subdivisiones)',   unlocked: stagePct(1) === 100 },
+            { icon: '🥈', name: 'Polirritmia Dominada', desc: 'Completa Nivel 3 (Jathis)',          unlocked: stagePct(3) === 100 },
+            { icon: '🥇', name: 'Fraseo y Velocidades', desc: 'Completa Nivel 5 o Nivel 6',         unlocked: stagePct(5) === 100 || stagePct(6) === 100 },
+            { icon: '👑', name: 'Plan Maestro 100%',    desc: 'Completa los 7 niveles guiados',     unlocked: status.allDone }
+        ];
+        const unlockedCount = badges.filter((b) => b.unlocked).length;
+        return { xp, rank, nextRank, xpPct, badges, unlockedCount, evalCount };
+    }
+
+    function renderGuidedEvalReport(status, gamif) {
+        if (!dom.guidedEvalReport) return;
+        const ratingMap = {
+            high: { cls: 'high', text: '🟢 Dominado' },
+            mid:  { cls: 'mid',  text: '🟡 Estable' },
+            low:  { cls: 'low',  text: '🔴 En proceso' }
+        };
+
+        const badgesHtml = `
+            <div>
+                <div style="font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent-amber); margin-bottom:6px;">
+                    🏅 Medallas y Logros (${gamif.unlockedCount} / ${gamif.badges.length})
+                </div>
+                <div class="badges-grid">
+                    ${gamif.badges
+                        .map(
+                            (b) => `
+                        <div class="badge-chip ${b.unlocked ? 'unlocked' : ''}">
+                            <span style="font-size:18px;">${b.icon}</span>
+                            <div>
+                                <div style="font-weight:800; color:var(--text-main);">${escapeHtml(b.name)}</div>
+                                <div style="font-size:10px; color:var(--text-muted);">${escapeHtml(b.desc)}</div>
+                            </div>
+                        </div>`
+                        )
+                        .join('')}
+                </div>
+            </div>`;
+
+        const rowsHtml = status.stageSummaries
+            .map((st) => {
+                const itemsHtml = st.items
+                    .map((id) => {
+                        const lesson = TRAINING_CURRICULUM.find((l) => l.id === id);
+                        const ev = progress.evals[id];
+                        const isMastered = !!progress.mastered[id];
+                        const rInfo = ev && ratingMap[ev.rating]
+                            ? ratingMap[ev.rating]
+                            : isMastered
+                                ? ratingMap.high
+                                : { cls: 'none', text: '⚪ Pendiente' };
+                        const bpmVal = (ev && ev.bpm) || progress.maxBpm[id] || null;
+                        const checks = ev
+                            ? [
+                                  ev.solkattu ? '✓ Solkattu' : '',
+                                  ev.pulse ? '✓ Pulso' : '',
+                                  ev.silence ? '✓ Silencio' : ''
+                              ]
+                                  .filter(Boolean)
+                                  .join(' · ')
+                            : '';
+                        return `
+                        <div class="eval-report-row">
+                            <div style="flex:1; min-width:170px;">
+                                <div style="font-weight:800; color:var(--text-main);">${lesson ? escapeHtml(lesson.title) : escapeHtml(id)}</div>
+                                <div style="font-size:10px; color:var(--text-muted);">
+                                    ${bpmVal ? `Máx: ${bpmVal} BPM` : 'Aún sin registro'}${checks ? ` · ${checks}` : ''}${ev && ev.date ? ` · ${ev.date}` : ''}
+                                </div>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <span class="eval-pill ${rInfo.cls}">${rInfo.text}</span>
+                                <button type="button" class="mini-btn eval-practice-btn" data-practice-lesson="${id}" style="padding:3px 7px;">▶</button>
+                            </div>
+                        </div>`;
+                    })
+                    .join('');
+                return `
+                <div style="display:flex; flex-direction:column; gap:5px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:900; color:var(--accent-blue); padding-top:4px;">
+                        <span>${escapeHtml(st.name)} (${st.pct}%)</span>
+                        <button type="button" class="stage-reset-btn" data-reset-stage="${st.id}" title="Reiniciar solo este nivel">↺ Reiniciar nivel</button>
+                    </div>
+                    ${itemsHtml}
+                </div>`;
+            })
+            .join('');
+
+        dom.guidedEvalReport.innerHTML = `
+            ${badgesHtml}
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                <div style="font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent-blue);">
+                    📋 Evaluaciones Registradas por Nivel
+                </div>
+                ${rowsHtml}
+            </div>`;
+    }
+
+    function resetGuidedStage(stageId) {
+        const st = GUIDED_STAGES.find((s) => s.id === stageId);
+        if (!st) return;
+        if (!confirm(`¿Reiniciar el progreso y las evaluaciones de «${st.name}»?`)) return;
+        st.items.forEach((id) => {
+            delete progress.mastered[id];
+            delete progress.evals[id];
+            delete progress.maxBpm[id];
+        });
+        saveProgress();
+        renderCurriculumModal();
+        renderGuidedBanner();
+    }
+
+    function resetAllGuidedProgress() {
+        if (!confirm('¿Reiniciar TODO el progreso del Plan Guiado (niveles, evaluaciones, récords de BPM, puntos XP y racha)?')) return;
+        progress.mastered = {};
+        progress.evals = {};
+        progress.maxBpm = {};
+        progress.totalMinutes = 0;
+        progress.todayMinutes = 0;
+        progress.streakDays = 0;
+        progress.lastStudyDate = '';
+        guidedSessionActive = false;
+        saveProgress();
+        renderCurriculumModal();
+        renderGuidedBanner();
+    }
+
     function renderGuidedPlanBox() {
         if (!dom.guidedStagesGrid || !dom.guidedNextSummary) return;
         const status = getGuidedPlanStatus();
+        const gamif = computeGamification(status);
         const nextLesson = TRAINING_CURRICULUM.find((l) => l.id === status.nextLessonId);
 
+        if (dom.gamificationBar) {
+            const nextTxt = gamif.nextRank
+                ? `Siguiente rango: ${gamif.nextRank.icon} ${gamif.nextRank.title} (${gamif.nextRank.minXp} XP)`
+                : '¡Rango máximo alcanzado!';
+            dom.gamificationBar.innerHTML = `
+                <div class="gamif-top">
+                    <span class="gamif-rank">${gamif.rank.icon} ${escapeHtml(gamif.rank.title)} · <strong>${gamif.xp} XP</strong></span>
+                    <span class="gamif-stats">
+                        <span>🔥 Racha: <strong>${progress.streakDays || 0}d</strong></span>
+                        <span>🏅 Medallas: <strong>${gamif.unlockedCount}/${gamif.badges.length}</strong></span>
+                        <span>📝 Eval.: <strong>${gamif.evalCount}</strong></span>
+                    </span>
+                </div>
+                <div class="xp-track"><div class="xp-fill" style="width:${gamif.xpPct}%;"></div></div>
+                <div style="font-size:10.5px; color:var(--text-muted); display:flex; justify-content:space-between;">
+                    <span>${escapeHtml(nextTxt)}</span>
+                    <span>${gamif.xpPct}%</span>
+                </div>`;
+        }
+
         if (status.allDone) {
-            dom.guidedNextSummary.innerHTML = `<strong>¡Plan Completado al 100%!</strong> Puedes repasar cualquier etapa o usar el Generador Aleatorio.`;
+            dom.guidedNextSummary.innerHTML = `<strong>¡Plan Completado al 100%!</strong> Puedes repasar cualquier etapa, reiniciar un nivel o usar el Generador Aleatorio.`;
             dom.btnStartGuided.textContent = '▶ Repasar Plan';
         } else {
             dom.guidedNextSummary.innerHTML = `<strong>Siguiente paso recomendado:</strong> ${escapeHtml(status.currentStage.name)} → <em>${nextLesson ? escapeHtml(nextLesson.title) : ''}</em> (Meta: ${status.currentStage.targetBpm} BPM)`;
@@ -4681,16 +4885,33 @@
             .map((st) => {
                 const isCur = !status.allDone && st.id === status.currentStage.id;
                 const isDone = st.pct === 100;
+                let cntHigh = 0, cntMid = 0, cntLow = 0;
+                st.items.forEach((id) => {
+                    const ev = progress.evals[id];
+                    if (ev && ev.rating === 'high') cntHigh++;
+                    else if (ev && ev.rating === 'mid') cntMid++;
+                    else if (ev && ev.rating === 'low') cntLow++;
+                    else if (progress.mastered[id]) cntHigh++;
+                });
+                const evalSummary = (cntHigh + cntMid + cntLow) > 0
+                    ? `${cntHigh ? `🟢${cntHigh} ` : ''}${cntMid ? `🟡${cntMid} ` : ''}${cntLow ? `🔴${cntLow}` : ''}`.trim()
+                    : 'Sin evaluar';
                 return `
                 <div class="stage-pill ${isCur ? 'is-current' : ''} ${isDone ? 'is-done' : ''}">
-                    <div style="display:flex; justify-content:space-between; font-weight:800;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-weight:800;">
                         <span>${escapeHtml(st.name)}</span>
-                        <span>${st.pct}%</span>
+                        <span style="display:inline-flex; align-items:center; gap:5px;">
+                            <span>${st.pct}%</span>
+                            <button type="button" class="stage-reset-btn" data-reset-stage="${st.id}" title="Reiniciar solo este nivel">↺</button>
+                        </span>
                     </div>
                     <div class="stage-mini-bar"><div class="stage-mini-fill" style="width:${st.pct}%;"></div></div>
+                    <div style="font-size:10px; color:var(--text-muted); font-weight:700;">Evaluación: ${evalSummary}</div>
                 </div>`;
             })
             .join('');
+
+        renderGuidedEvalReport(status, gamif);
     }
 
     function renderGuidedBanner() {
@@ -5881,8 +6102,39 @@
             btn.addEventListener('click', () => openResourceHelp(btn.dataset.helpTopic));
         });
 
-        // Plan de Práctica Guiada y Autoevaluación
+        // Plan de Práctica Guiada, Gamificación, Evaluaciones y Reinicios
         if (dom.btnStartGuided) dom.btnStartGuided.addEventListener('click', startGuidedSession);
+        if (dom.btnToggleEvalReport && dom.guidedEvalReport) {
+            dom.btnToggleEvalReport.addEventListener('click', () => {
+                const hidden = dom.guidedEvalReport.classList.toggle('hidden');
+                dom.btnToggleEvalReport.textContent = hidden ? '📊 Ver Evaluaciones y Logros' : '📊 Ocultar Evaluaciones';
+            });
+        }
+        if (dom.btnResetGuidedAll) {
+            dom.btnResetGuidedAll.addEventListener('click', resetAllGuidedProgress);
+        }
+        if (dom.guidedStagesGrid) {
+            dom.guidedStagesGrid.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-reset-stage]');
+                if (!btn) return;
+                resetGuidedStage(parseInt(btn.dataset.resetStage, 10));
+            });
+        }
+        if (dom.guidedEvalReport) {
+            dom.guidedEvalReport.addEventListener('click', (e) => {
+                const resetBtn = e.target.closest('[data-reset-stage]');
+                if (resetBtn) {
+                    resetGuidedStage(parseInt(resetBtn.dataset.resetStage, 10));
+                    return;
+                }
+                const pracBtn = e.target.closest('[data-practice-lesson]');
+                if (pracBtn) {
+                    guidedSessionActive = true;
+                    loadCurriculumLesson(pracBtn.dataset.practiceLesson);
+                    renderGuidedBanner();
+                }
+            });
+        }
         if (dom.btnOpenEval) dom.btnOpenEval.addEventListener('click', openEvalModal);
         if (dom.btnGuidedStop) {
             dom.btnGuidedStop.addEventListener('click', () => {
