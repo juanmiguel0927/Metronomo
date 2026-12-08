@@ -83,7 +83,7 @@ body {
 }
 
 @media (min-width: 1024px) {
-    body { padding: 22px; }
+    body { padding: 12px 16px; }
 }
 
 button, input, select {
@@ -282,7 +282,7 @@ button {
 /* Main App Shell */
 .app-shell {
     width: 100%;
-    max-width: 1280px;
+    max-width: 1560px;
     background-color: var(--bg-shell);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);
@@ -310,8 +310,8 @@ button {
 
 @media (min-width: 768px) {
     .app-header {
-        padding: 18px 22px 16px;
-        gap: 14px;
+        padding: 12px 20px 12px;
+        gap: 10px;
     }
 }
 
@@ -444,12 +444,27 @@ button {
     max-width: 100%;
 }
 
+.desktop-tools-row {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+@media (max-width: 767px) {
+    .col-right,
+    .desktop-tools-row {
+        display: contents;
+    }
+}
+
 @media (min-width: 640px) {
-    .app-grid { padding: 16px; gap: 16px; }
+    .app-grid { padding: 14px; gap: 14px; }
 }
 
 @media (min-width: 768px) and (max-width: 1023px) {
-    .col-left {
+    .col-left,
+    .desktop-tools-row {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 14px;
@@ -462,13 +477,36 @@ button {
 
 @media (min-width: 1024px) {
     .app-grid {
-        padding: 20px;
-        gap: 18px;
+        padding: 16px;
+        gap: 16px;
         grid-template-columns: repeat(12, minmax(0, 1fr));
+        align-items: start;
     }
     .col-full { grid-column: span 12; }
     .col-left { grid-column: span 4; }
     .col-right { grid-column: span 8; }
+    .desktop-tools-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        align-items: start;
+    }
+    .card {
+        padding: 13px 15px;
+        gap: 10px;
+    }
+    .play-btn {
+        padding: 14px;
+        font-size: 18px;
+    }
+    .stack {
+        gap: 12px;
+    }
+}
+
+@media (min-width: 1360px) {
+    .col-left { grid-column: span 3; }
+    .col-right { grid-column: span 9; }
 }
 
 /* Active Exercise Banner */
@@ -2244,6 +2282,195 @@ body.dark-mode .tour-tip { color: #6ee7b7; }
     box-shadow: 0 0 0 4px #3b82f6, 0 0 28px rgba(59, 130, 246, 0.75) !important;
     border-radius: 12px !important;
     transition: box-shadow 0.25s ease !important;
+}
+
+/* ==========================================================================
+   PANTALLA COMPLETA DE PARTITURA + BARRA DE HERRAMIENTAS BÁSICAS
+   ========================================================================== */
+.fs-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    backdrop-filter: blur(8px);
+}
+
+.fs-toolbar-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.fs-btn {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #e2e8f0;
+    background-color: #1e293b;
+    border: 1px solid #475569;
+    padding: 7px 11px;
+    border-radius: 7px;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+.fs-btn:hover { background-color: #334155; color: #ffffff; }
+.fs-btn.is-active {
+    background-color: rgba(16, 185, 129, 0.24);
+    border-color: #10b981;
+    color: #6ee7b7;
+}
+
+.fs-btn-play {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    border-color: #3b82f6;
+    color: #ffffff;
+    min-width: 92px;
+}
+.fs-btn-play.is-playing {
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
+    border-color: #ef4444;
+}
+
+.fs-btn-exit {
+    background-color: rgba(239, 68, 68, 0.16);
+    border-color: rgba(239, 68, 68, 0.55);
+    color: #fca5a5;
+}
+.fs-btn-exit:hover {
+    background-color: rgba(239, 68, 68, 0.32);
+    color: #ffffff;
+}
+
+.fs-bpm-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background-color: #0f172a;
+    border: 1px solid #475569;
+    border-radius: 7px;
+    padding: 3px 6px;
+    font-size: 12px;
+    font-weight: 900;
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+}
+
+.fs-step-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    background-color: #1e293b;
+    color: #93c5fd;
+    font-size: 15px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.fs-step-btn:hover { background-color: #334155; color: #ffffff; }
+
+.fs-floating-show {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 5200;
+    background: rgba(15, 23, 42, 0.82);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    opacity: 0.65;
+    transition: opacity 0.2s ease, transform 0.15s ease;
+}
+.fs-floating-show:hover,
+.fs-floating-show:active {
+    opacity: 1;
+    transform: scale(1.03);
+}
+
+body.score-fullscreen {
+    overflow: hidden !important;
+    padding: 0 !important;
+}
+
+body.score-fullscreen .app-header,
+body.score-fullscreen .app-footer,
+body.score-fullscreen .col-left,
+body.score-fullscreen .col-right,
+body.score-fullscreen .mobile-nav-tabs,
+body.score-fullscreen .guided-banner,
+body.score-fullscreen .routine-banner,
+body.score-fullscreen .exercise-banner {
+    display: none !important;
+}
+
+body.score-fullscreen #monitor-section {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 5000 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background-color: var(--bg-monitor) !important;
+}
+
+body.score-fullscreen #monitor-section .track-tabs,
+body.score-fullscreen #monitor-section .monitor-header {
+    display: none !important;
+}
+
+body.score-fullscreen #monitor-section .monitor-box {
+    flex: 1 !important;
+    height: 100% !important;
+    border-radius: 0 !important;
+    border: none !important;
+    padding: 10px !important;
+    gap: 8px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+}
+
+body.score-fullscreen #monitor-section .svg-wrapper {
+    flex: 1 !important;
+    max-height: none !important;
+    min-height: 0 !important;
+}
+
+body.score-fullscreen #monitor-section.fs-tools-hidden #fs-toolbar {
+    display: none !important;
+}
+
+body.score-fullscreen #monitor-section.fs-tools-hidden .monitor-box {
+    padding: 6px !important;
+}
+
+@media (max-width: 640px) {
+    .fs-toolbar {
+        padding: 6px 8px;
+        gap: 6px;
+        justify-content: center;
+    }
+    .fs-btn {
+        font-size: 10.5px;
+        padding: 6px 8px;
+    }
+    .fs-btn-play { min-width: 78px; }
 }
 
 /* Print / Export PDF Clean Sheet Music */

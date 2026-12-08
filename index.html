@@ -155,11 +155,34 @@
                             <button type="button" id="btn-cursor-toggle" class="monitor-btn is-active" title="Activar o desactivar cursor visual (Tecla C)">Cursor: ON</button>
                             <button type="button" id="btn-toggle-track-b" class="monitor-btn">Activar Pista B</button>
                             <button type="button" id="btn-focus-mode" class="monitor-btn">Modo Foco</button>
+                            <button type="button" id="btn-fullscreen-score" class="monitor-btn" title="Ver partitura en pantalla completa (Tecla M)">⛶ Pantalla</button>
                             <button type="button" id="btn-print" class="monitor-btn" title="Descargar partitura directamente en PDF">PDF</button>
                             <button type="button" id="btn-export-midi" class="monitor-btn" title="Descargar archivo MIDI (.mid) para DAW / MuseScore">MIDI</button>
                             <button type="button" id="btn-share-url" class="monitor-btn" title="Copiar enlace directo a este ejercicio">Compartir</button>
                         </div>
                     </div>
+
+                    <!-- BARRA FLOTANTE EXCLUSIVA PARA PANTALLA COMPLETA (SOLO HERRAMIENTAS BÁSICAS) -->
+                    <div id="fs-toolbar" class="fs-toolbar hidden">
+                        <div class="fs-toolbar-group">
+                            <button type="button" id="fs-btn-play" class="fs-btn fs-btn-play">▶ Iniciar</button>
+                            <div class="fs-bpm-pill">
+                                <button type="button" id="fs-bpm-minus" class="fs-step-btn" aria-label="Bajar BPM">−</button>
+                                <span id="fs-bpm-val">60 BPM</span>
+                                <button type="button" id="fs-bpm-plus" class="fs-step-btn" aria-label="Subir BPM">+</button>
+                            </div>
+                        </div>
+                        <div class="fs-toolbar-group">
+                            <button type="button" id="fs-zoom-out" class="fs-btn" title="Reducir zoom">🔍−</button>
+                            <button type="button" id="fs-zoom-in" class="fs-btn" title="Aumentar zoom">🔍+</button>
+                            <button type="button" id="fs-btn-rests" class="fs-btn" title="Insertar silencios aleatorios (Tecla R)">🎲 Silencios</button>
+                            <button type="button" id="fs-btn-restore" class="fs-btn hidden" title="Restaurar notas originales">↩ Notas</button>
+                            <button type="button" id="fs-btn-pad" class="fs-btn" title="Mostrar u ocultar Pad de Precisión">🎯 Pad</button>
+                            <button type="button" id="fs-btn-hide-tools" class="fs-btn" title="Ocultar barra de herramientas (Tecla H)">👁 Ocultar</button>
+                            <button type="button" id="fs-btn-exit" class="fs-btn fs-btn-exit" title="Salir de pantalla completa (Esc)">✕ Salir</button>
+                        </div>
+                    </div>
+                    <button type="button" id="fs-btn-show-tools" class="fs-floating-show hidden" title="Mostrar herramientas básicas (Tecla H)">⚙ Controles</button>
 
                     <div id="svg-scroll-wrapper" class="svg-wrapper">
                         <svg id="notation-svg" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -279,11 +302,19 @@
                         </label>
                     </div>
                     <div class="inline-control">
-                        <span class="control-label">Tiempos Pista A</span>
+                        <span class="control-label">Tiempos por Compás</span>
                         <div class="counter-group">
                             <button type="button" id="beats-minus" class="square-btn">−</button>
                             <span id="beats-display" class="counter-val">4</span>
                             <button type="button" id="beats-plus" class="square-btn">+</button>
+                        </div>
+                    </div>
+                    <div class="inline-control">
+                        <span class="control-label">Cantidad de Compases</span>
+                        <div class="counter-group">
+                            <button type="button" id="measures-minus" class="square-btn" aria-label="Quitar compás">−</button>
+                            <span id="measures-display" class="counter-val">1</span>
+                            <button type="button" id="measures-plus" class="square-btn" aria-label="Agregar compás">+</button>
                         </div>
                     </div>
 
@@ -308,9 +339,56 @@
                         <div id="polymeter-info" class="sub-config hidden" style="justify-content:center; text-align:center; font-weight:700; color:var(--accent-emerald);"></div>
                     </div>
                 </div>
+            </aside>
 
-                <!-- MEZCLADOR, TIMBRES Y VOZ SOLKATTU -->
-                <div id="card-mixer" class="card" data-mobile-group="audio">
+            <!-- COLUMNA DERECHA: EDITOR DE TIEMPOS + MEZCLADOR Y ENTRENADORES EN PARALELO -->
+            <div class="col-right stack">
+                <section id="editor-section" class="stack editor-panel" data-mobile-group="editor">
+                    <div class="card">
+                        <div class="card-title">
+                            <span id="editing-beat-title">Editando Tiempo 1 (Pista A)</span>
+                            <div class="beat-tools">
+                                <button type="button" id="btn-copy-beat" class="mini-btn" title="Copiar este tiempo">Copiar T</button>
+                                <button type="button" id="btn-paste-beat" class="mini-btn" title="Pegar en el tiempo actual">Pegar T</button>
+                                <button type="button" id="btn-apply-all-beats" class="mini-btn" title="Copiar este tiempo a todo el compás">Aplicar a todos</button>
+                            </div>
+                        </div>
+                        <div id="beat-tabs-container" class="beat-tabs-grid"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">
+                            <span>Base del Tiempo &amp; Subdivisiones (Gatis / Anidadas)</span>
+                        </div>
+                        <div id="base-selectors" class="base-grid">
+                            <button type="button" class="base-btn active" data-base="1">1 · Simple (Gati)</button>
+                            <button type="button" class="base-btn" data-base="2">2 · Binaria</button>
+                            <button type="button" class="base-btn" data-base="3">3 · Ternaria</button>
+                            <button type="button" class="base-btn" data-base="4">4 · Cuaternaria</button>
+                        </div>
+                        <div id="nested-subdivisions-container" class="nested-box">
+                            <div id="nested-inputs-wrapper" class="nested-row hide-scrollbar"></div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">
+                            <span>Articulación de Notas (Clic para ciclar estado)</span>
+                        </div>
+                        <div id="pattern-container" class="pattern-row"></div>
+                        <div class="legend-row">
+                            <span class="legend-item"><span class="legend-swatch" style="background:#ef4444;"></span> &gt; Acento (Inicio de frase Solkattu)</span>
+                            <span class="legend-item"><span class="legend-swatch" style="background:#3b82f6;"></span> • Normal</span>
+                            <span class="legend-item"><span class="legend-swatch" style="background:#8b5cf6;"></span> ⌒ Ligadura (Partición)</span>
+                            <span class="legend-item"><span class="legend-swatch" style="background:#94a3b8;"></span> — Silencio</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- MEZCLADOR Y ENTRENADORES LADO A LADO BAJO EL EDITOR (CERO ESPACIOS EN BLANCO) -->
+                <div class="desktop-tools-row">
+                    <!-- MEZCLADOR, TIMBRES Y VOZ SOLKATTU -->
+                    <div id="card-mixer" class="card" data-mobile-group="audio">
                     <div class="card-title">
                         <span>Mezclador, Timbre &amp; Voz</span>
                     </div>
@@ -498,50 +576,8 @@
                         </label>
                     </div>
                 </div>
-            </aside>
-
-            <!-- COLUMNA DERECHA: EDITOR DE TIEMPOS -->
-            <section id="editor-section" class="col-right stack editor-panel" data-mobile-group="editor">
-                <div class="card">
-                    <div class="card-title">
-                        <span id="editing-beat-title">Editando Tiempo 1 (Pista A)</span>
-                        <div class="beat-tools">
-                            <button type="button" id="btn-copy-beat" class="mini-btn" title="Copiar este tiempo">Copiar T</button>
-                            <button type="button" id="btn-paste-beat" class="mini-btn" title="Pegar en el tiempo actual">Pegar T</button>
-                            <button type="button" id="btn-apply-all-beats" class="mini-btn" title="Copiar este tiempo a todo el compás">Aplicar a todos</button>
-                        </div>
-                    </div>
-                    <div id="beat-tabs-container" class="beat-tabs-grid"></div>
                 </div>
-
-                <div class="card">
-                    <div class="card-title">
-                        <span>Base del Tiempo &amp; Subdivisiones (Gatis / Anidadas)</span>
-                    </div>
-                    <div id="base-selectors" class="base-grid">
-                        <button type="button" class="base-btn active" data-base="1">1 · Simple (Gati)</button>
-                        <button type="button" class="base-btn" data-base="2">2 · Binaria</button>
-                        <button type="button" class="base-btn" data-base="3">3 · Ternaria</button>
-                        <button type="button" class="base-btn" data-base="4">4 · Cuaternaria</button>
-                    </div>
-                    <div id="nested-subdivisions-container" class="nested-box">
-                        <div id="nested-inputs-wrapper" class="nested-row hide-scrollbar"></div>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="card-title">
-                        <span>Articulación de Notas (Clic para ciclar estado)</span>
-                    </div>
-                    <div id="pattern-container" class="pattern-row"></div>
-                    <div class="legend-row">
-                        <span class="legend-item"><span class="legend-swatch" style="background:#ef4444;"></span> &gt; Acento (Inicio de frase Solkattu)</span>
-                        <span class="legend-item"><span class="legend-swatch" style="background:#3b82f6;"></span> • Normal</span>
-                        <span class="legend-item"><span class="legend-swatch" style="background:#8b5cf6;"></span> ⌒ Ligadura (Partición)</span>
-                        <span class="legend-item"><span class="legend-swatch" style="background:#94a3b8;"></span> — Silencio</span>
-                    </div>
-                </div>
-            </section>
+            </div>
         </main>
 
         <!-- FOOTER -->
@@ -1002,8 +1038,10 @@
                         <tr><td><kbd>D</kbd></td><td>Alternar Vista Dual (cuando Pista B está activa)</td></tr>
                         <tr><td><kbd>C</kbd></td><td>Activar / Desactivar Cursor Visual</td></tr>
                         <tr><td><kbd>F</kbd></td><td>Alternar Modo Foco / Partitura</td></tr>
+                        <tr><td><kbd>M</kbd></td><td>Activar / Salir de Pantalla Completa de Partitura</td></tr>
+                        <tr><td><kbd>H</kbd></td><td>Mostrar / Ocultar controles básicos en Pantalla Completa</td></tr>
                         <tr><td><kbd>L</kbd></td><td>Bloquear / Desbloquear edición</td></tr>
-                        <tr><td><kbd>Esc</kbd></td><td>Cerrar guía, ventana emergente o tutorial</td></tr>
+                        <tr><td><kbd>Esc</kbd></td><td>Salir de pantalla completa o cerrar ventana/tutorial</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -1079,12 +1117,12 @@
     </div>
 
     <!-- =======================================================================
-         TUTORIAL INTERACTIVO PASO A PASO (12 PASOS)
+         TUTORIAL INTERACTIVO PASO A PASO (14 PASOS)
          ======================================================================= -->
     <div id="tour-overlay" class="tour-backdrop" role="dialog" aria-modal="true" aria-labelledby="tour-title">
         <div class="tour-card">
             <div class="tour-top">
-                <span id="tour-step-badge" class="tour-step-badge">Paso 1 / 12</span>
+                <span id="tour-step-badge" class="tour-step-badge">Paso 1 / 14</span>
                 <button type="button" id="btn-tour-close" class="mini-btn">Cerrar Tutorial</button>
             </div>
             <h3 id="tour-title" class="tour-title">Bienvenido a METRÓNOMO PRO</h3>

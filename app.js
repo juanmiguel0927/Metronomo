@@ -12,10 +12,17 @@
     const LEGACY_STORAGE_KEY = 'jmrr_metronome_v18';
     const PRESETS_KEY = 'jmrr_metronome_presets_v1';
     const PROGRESS_KEY = 'jmrr_metronome_progress_v1';
+    function getActiveMeasureBeats() {
+        if (state.partitionMode && state.partitionMeterBeats) return state.partitionMeterBeats;
+        if (state.numMeasures > 1 && state.beatsPerMeasure) return state.beatsPerMeasure;
+        return null;
+    }
+
     function getBeatsPerRow() {
-        // Muestra siempre el compás completo por fila (hasta 4 tiempos; si en Particiones hay compás de 2 o 3, agrupa por compás exacto)
-        if (state.partitionMode && state.partitionMeterBeats && state.partitionMeterBeats <= 4) {
-            return state.partitionMeterBeats;
+        // Muestra siempre el compás completo por fila (hasta 4 tiempos; si el compás tiene 2 o 3 tiempos, agrupa por compás exacto)
+        const mBeats = getActiveMeasureBeats();
+        if (mBeats && mBeats <= 4) {
+            return mBeats;
         }
         return 4;
     }
@@ -1251,6 +1258,8 @@
     // =========================================================================
     let state = {
         beatsPerBar: 4,
+        beatsPerMeasure: 4,
+        numMeasures: 1,
         selectedMeter: '4/4',
         timeSigNum: 4,
         timeSigDen: 4,
@@ -1329,6 +1338,8 @@
     let guidedSessionActive = false;
     let selectedEvalRating = null;
     let preRestSnapshotA = null;
+    let isScoreFullscreen = false;
+    let fsToolsHidden = false;
 
     // Estado de Rutina Activa (Playlist)
     let activeRoutine = null; // { name, items: string[], barsPerItem: number, currentIndex: number, barsInCurrent: number }
@@ -1451,7 +1462,15 @@
             if (!raw) return;
             const parsed = JSON.parse(raw);
 
-            if (parsed.beatsPerBar) state.beatsPerBar = clamp(parsed.beatsPerBar, 1, 29);
+            if (parsed.beatsPerBar) state.beatsPerBar = clamp(parsed.beatsPerBar, 1, 64);
+            if (parsed.numMeasures) state.numMeasures = clamp(parsed.numMeasures, 1, 16);
+            if (parsed.beatsPerMeasure) {
+                state.beatsPerMeasure = clamp(parsed.beatsPerMeasure, 1, 29);
+            } else {
+                state.beatsPerMeasure = state.numMeasures > 1
+                    ? Math.max(1, Math.round(state.beatsPerBar / state.numMeasures))
+                    : state.beatsPerBar;
+            }
             if (parsed.selectedMeter) state.selectedMeter = parsed.selectedMeter;
             if (parsed.timeSigNum) state.timeSigNum = parsed.timeSigNum;
             if (parsed.timeSigDen) state.timeSigDen = parsed.timeSigDen;
@@ -1486,8 +1505,8 @@
             if (parsed.countInBars !== undefined) state.countInBars = clamp(parsed.countInBars, 0, 2);
             if (parsed.swingPercent !== undefined) state.swingPercent = clamp(parsed.swingPercent, 50, 75);
             if (parsed.loopEnabled !== undefined) state.loopEnabled = !!parsed.loopEnabled;
-            if (parsed.loopStartBeat) state.loopStartBeat = clamp(parsed.loopStartBeat, 1, 16);
-            if (parsed.loopEndBeat) state.loopEndBeat = clamp(parsed.loopEndBeat, 1, 16);
+            if (parsed.loopStartBeat) state.loopStartBeat = clamp(parsed.loopStartBeat, 1, 64);
+            if (parsed.loopEndBeat) state.loopEndBeat = clamp(parsed.loopEndBeat, 1, 64);
             if (parsed.flashOn !== undefined) state.flashOn = !!parsed.flashOn;
             if (parsed.vibrateOn !== undefined) state.vibrateOn = !!parsed.vibrateOn;
             if (parsed.silenceOn !== undefined) state.silenceOn = !!parsed.silenceOn;
@@ -1515,7 +1534,9 @@
             const json = decodeURIComponent(escape(atob(b64)));
             const shared = JSON.parse(json);
             if (shared && shared.tracks && Array.isArray(shared.tracks.A)) {
-                state.beatsPerBar = clamp(shared.beatsPerBar || shared.tracks.A.length, 1, 16);
+                state.beatsPerBar = clamp(shared.beatsPerBar || shared.tracks.A.length, 1, 64);
+                state.numMeasures = clamp(shared.numMeasures || 1, 1, 16);
+                state.beatsPerMeasure = clamp(shared.beatsPerMeasure || (state.numMeasures > 1 ? Math.round(state.beatsPerBar / state.numMeasures) : state.beatsPerBar), 1, 29);
                 state.currentBPM = clamp(shared.currentBPM || 60, 20, 400);
                 state.selectedMeter = shared.selectedMeter || 'custom';
                 state.timeSigNum = shared.timeSigNum || state.beatsPerBar;
@@ -1621,6 +1642,7 @@
         btnToggleBannerBody: $('btn-toggle-banner-body'),
         btnCloseBanner: $('btn-close-banner'),
         // Monitor
+        monitorSection: $('monitor-section'),
         tabTrackA: $('tab-track-a'),
         tabTrackB: $('tab-track-b'),
         badgeTrackB: $('badge-track-b'),
@@ -1637,6 +1659,20 @@
         btnCursorToggle: $('btn-cursor-toggle'),
         btnToggleTrackB: $('btn-toggle-track-b'),
         btnFocusMode: $('btn-focus-mode'),
+        btnFullscreenScore: $('btn-fullscreen-score'),
+        fsToolbar: $('fs-toolbar'),
+        fsBtnPlay: $('fs-btn-play'),
+        fsBpmMinus: $('fs-bpm-minus'),
+        fsBpmVal: $('fs-bpm-val'),
+        fsBpmPlus: $('fs-bpm-plus'),
+        fsZoomOut: $('fs-zoom-out'),
+        fsZoomIn: $('fs-zoom-in'),
+        fsBtnRests: $('fs-btn-rests'),
+        fsBtnRestore: $('fs-btn-restore'),
+        fsBtnPad: $('fs-btn-pad'),
+        fsBtnHideTools: $('fs-btn-hide-tools'),
+        fsBtnExit: $('fs-btn-exit'),
+        fsBtnShowTools: $('fs-btn-show-tools'),
         btnPrint: $('btn-print'),
         btnExportMidi: $('btn-export-midi'),
         btnShareUrl: $('btn-share-url'),
@@ -1662,6 +1698,9 @@
         beatsDisplay: $('beats-display'),
         beatsMinus: $('beats-minus'),
         beatsPlus: $('beats-plus'),
+        measuresDisplay: $('measures-display'),
+        measuresMinus: $('measures-minus'),
+        measuresPlus: $('measures-plus'),
         trackBPolySection: $('track-b-poly-section'),
         selectTrackBMode: $('select-track-b-mode'),
         trackBBeatsRow: $('track-b-beats-row'),
@@ -2276,8 +2315,9 @@
         const beat = trackArr[beatIdx];
         if (!beat) return;
 
-        const isSam = state.partitionMode && state.partitionMeterBeats
-            ? beatIdx % state.partitionMeterBeats === 0
+        const activeMeasureBeats = getActiveMeasureBeats();
+        const isSam = activeMeasureBeats
+            ? beatIdx % activeMeasureBeats === 0
             : beatIdx === 0;
         const trackKey = isTrackB ? 'B' : 'A';
         const solMap = isTrackB ? cachedSolkattuB : cachedSolkattuA;
@@ -2364,15 +2404,16 @@
 
             // 0. Cuenta Previa (Count-in) antes de empezar el compás 1
             if (countInRemaining > 0) {
-                const totalCI = state.countInBars * state.beatsPerBar;
-                const ciBeatNum = ((totalCI - countInRemaining) % state.beatsPerBar) + 1;
+                const ciBarLen = getActiveMeasureBeats() || state.beatsPerBar;
+                const totalCI = state.countInBars * ciBarLen;
+                const ciBeatNum = ((totalCI - countInRemaining) % ciBarLen) + 1;
                 const isFirstCI = ciBeatNum === 1;
                 playTone(nextBeatTimeA, 'countin', false, isFirstCI, false);
                 const capturedRem = countInRemaining;
                 scheduleVisualCallback(nextBeatTimeA, () => {
                     if (dom.countinAlert) {
                         dom.countinAlert.classList.remove('hidden');
-                        dom.countinAlert.textContent = `⏱ CUENTA PREVIA: ${ciBeatNum} / ${state.beatsPerBar} (faltan ${capturedRem})`;
+                        dom.countinAlert.textContent = `⏱ CUENTA PREVIA: ${ciBeatNum} / ${ciBarLen} (faltan ${capturedRem})`;
                     }
                 });
                 countInRemaining--;
@@ -2388,18 +2429,17 @@
             const loop = getLoopBounds();
             if (currentBeatA < loop.start || currentBeatA > loop.end) currentBeatA = loop.start;
 
-            // En Modo Particiones con compás activo, el Entrenador de Silencios cuenta por compás real (ej. cada 4 tiempos)
-            const isSilenceMeasureStart =
-                state.partitionMode && state.partitionMeterBeats
-                    ? currentBeatA % state.partitionMeterBeats === 0
-                    : currentBeatA === loop.start;
+            // En Modo Particiones o Multi-Compás, el Entrenador de Silencios cuenta por compás real (ej. cada 4 tiempos)
+            const activeMeasureBeats = getActiveMeasureBeats();
+            const isSilenceMeasureStart = activeMeasureBeats
+                ? currentBeatA % activeMeasureBeats === 0
+                : currentBeatA === loop.start;
 
             if (isSilenceMeasureStart) {
                 if (state.silenceOn) {
-                    const silenceBarIdx =
-                        state.partitionMode && state.partitionMeterBeats
-                            ? Math.floor(totalBeatCount / state.partitionMeterBeats) + 1
-                            : barCounter + (currentBeatA === loop.start ? 1 : 0);
+                    const silenceBarIdx = activeMeasureBeats
+                        ? Math.floor(totalBeatCount / activeMeasureBeats) + 1
+                        : barCounter + (currentBeatA === loop.start ? 1 : 0);
                     if (state.silenceRandomMode) {
                         currentBarMuted = silenceBarIdx > 1 && Math.random() < 0.4;
                     } else {
@@ -2535,7 +2575,8 @@
 
         const loop = getLoopBounds();
         isPlaying = true;
-        countInRemaining = state.countInBars * state.beatsPerBar;
+        const ciBarLen = getActiveMeasureBeats() || state.beatsPerBar;
+        countInRemaining = state.countInBars * ciBarLen;
         lastScrolledRow = -1;
         scheduledHitTimes.length = 0;
         currentBeatA = loop.start;
@@ -2749,9 +2790,10 @@
             html += `<line x1="${x + bw - 2}" y1="${yOffset + 12}" x2="${x + bw - 2}" y2="${yOffset + 152}" stroke="#10b981" stroke-width="3" />`;
         }
 
-        // Número de tiempo (y número de compás "Comp. N" al inicio de cada compás completo en modo Particiones)
-        const displayBeatNum = state.partitionMode && state.partitionMeterBeats
-            ? (bIdx % state.partitionMeterBeats) + 1
+        // Número de tiempo (y número de compás "Comp. N" al inicio de cada compás completo en Particiones o Multi-Compás)
+        const activeMeasureBeats = getActiveMeasureBeats();
+        const displayBeatNum = activeMeasureBeats
+            ? (bIdx % activeMeasureBeats) + 1
             : bIdx + 1;
         const isMeasureStart = displayBeatNum === 1;
         const labelColor = isSelected ? selectedStroke : (isMeasureStart ? '#f59e0b' : palette.mutedText);
@@ -2759,8 +2801,8 @@
             ? (isTrackB ? 'rgba(16, 185, 129, 0.18)' : 'rgba(59, 130, 246, 0.18)')
             : (state.isDarkMode ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.06)');
 
-        if (state.partitionMode && state.partitionMeterBeats && isMeasureStart && trackKey === 'A') {
-            const measureNum = Math.floor(bIdx / state.partitionMeterBeats) + 1;
+        if (activeMeasureBeats && isMeasureStart && trackKey === 'A') {
+            const measureNum = Math.floor(bIdx / activeMeasureBeats) + 1;
             html += `<rect x="${x + 7}" y="${yOffset + 11}" width="54" height="17" rx="4" fill="rgba(245, 158, 11, 0.18)" stroke="rgba(245, 158, 11, 0.55)" stroke-width="1" />`;
             html += `<text x="${x + 34}" y="${yOffset + 23}" text-anchor="middle" font-size="9.5" font-weight="900" fill="#d97706">Comp. ${measureNum}</text>`;
         } else {
@@ -3102,12 +3144,13 @@
         const ROW_H = 166;
         const sigX = 36;
 
+        const activeMeasureBeats = getActiveMeasureBeats();
         const sigNumA = state.selectedMeter !== 'custom' && METER_PRESETS[state.selectedMeter]
             ? METER_PRESETS[state.selectedMeter].num
-            : state.tracks.A.length;
+            : (state.numMeasures > 1 && state.beatsPerMeasure ? state.beatsPerMeasure : state.tracks.A.length);
         const sigDenA = state.selectedMeter !== 'custom' && METER_PRESETS[state.selectedMeter]
             ? METER_PRESETS[state.selectedMeter].den
-            : 4;
+            : (state.timeSigDen || 4);
         const sigNumB = state.trackBMode !== 'sync' ? state.tracks.B.length : sigNumA;
         const sigDenB = state.trackBMode !== 'sync' ? 4 : sigDenA;
 
@@ -3214,7 +3257,7 @@
                 for (let bIdx = startB; bIdx < endB; bIdx++) {
                     const bx = PAD_LEFT + (bIdx - startB) * bw;
                     if (bIdx > startB) {
-                        const isSolidBarline = state.partitionMode && state.partitionMeterBeats && (bIdx % state.partitionMeterBeats === 0);
+                        const isSolidBarline = activeMeasureBeats && (bIdx % activeMeasureBeats === 0);
                         if (isSolidBarline) {
                             html += `<line x1="${bx}" y1="${rowY + 20}" x2="${bx}" y2="${rowY + DUAL_H - 18}" stroke="${palette.noteColor}" stroke-width="2.2" />`;
                         } else {
@@ -3233,7 +3276,7 @@
                     html += `<line x1="${barEndX - 7}" y1="${rowY + 20}" x2="${barEndX - 7}" y2="${rowY + DUAL_H - 18}" stroke="${palette.staffColor}" stroke-width="2" />`;
                     html += `<line x1="${barEndX}" y1="${rowY + 20}" x2="${barEndX}" y2="${rowY + DUAL_H - 18}" stroke="${palette.noteColor}" stroke-width="4.5" />`;
                 } else {
-                    const endsMeasure = state.partitionMode && state.partitionMeterBeats && (endB % state.partitionMeterBeats === 0);
+                    const endsMeasure = activeMeasureBeats && (endB % activeMeasureBeats === 0);
                     html += `<line x1="${barEndX}" y1="${rowY + 20}" x2="${barEndX}" y2="${rowY + DUAL_H - 18}" stroke="${endsMeasure ? palette.noteColor : palette.staffColor}" stroke-width="${endsMeasure ? 2.4 : 1.6}" />`;
                 }
             }
@@ -3284,7 +3327,7 @@
                 for (let bIdx = startB; bIdx < endB; bIdx++) {
                     const bx = PAD_LEFT + (bIdx - startB) * bw;
                     if (bIdx > startB) {
-                        const isSolidBarline = state.partitionMode && state.partitionMeterBeats && (bIdx % state.partitionMeterBeats === 0);
+                        const isSolidBarline = activeMeasureBeats && (bIdx % activeMeasureBeats === 0);
                         if (isSolidBarline) {
                             html += `<line x1="${bx}" y1="${rowY + 62}" x2="${bx}" y2="${rowY + 126}" stroke="${palette.noteColor}" stroke-width="2.2" />`;
                         } else {
@@ -3300,7 +3343,7 @@
                     html += `<line x1="${barEndX - 8}" y1="${rowY + 64}" x2="${barEndX - 8}" y2="${rowY + 124}" stroke="${palette.staffColor}" stroke-width="2" />`;
                     html += `<line x1="${barEndX}" y1="${rowY + 64}" x2="${barEndX}" y2="${rowY + 124}" stroke="${palette.noteColor}" stroke-width="4.5" />`;
                 } else {
-                    const endsMeasure = state.partitionMode && state.partitionMeterBeats && (endB % state.partitionMeterBeats === 0);
+                    const endsMeasure = activeMeasureBeats && (endB % activeMeasureBeats === 0);
                     html += `<line x1="${barEndX}" y1="${rowY + 64}" x2="${barEndX}" y2="${rowY + 124}" stroke="${endsMeasure ? palette.noteColor : palette.staffColor}" stroke-width="${endsMeasure ? 2.4 : 1.6}" />`;
                 }
             }
@@ -3486,6 +3529,7 @@
     function syncBPMUI(bpm) {
         dom.bpmInput.value = bpm;
         dom.bpmSlider.value = clamp(bpm, 20, 400);
+        if (dom.fsBpmVal) dom.fsBpmVal.textContent = `${bpm} BPM`;
         if (dom.italianTempoTag) dom.italianTempoTag.textContent = getItalianTempoLabel(bpm);
         dom.layaTag.textContent = getLayaLabel(bpm);
         updateRatioPill();
@@ -3510,11 +3554,19 @@
             dom.btnPlay.innerHTML = `
                 <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
                 <span>DETENER</span>`;
+            if (dom.fsBtnPlay) {
+                dom.fsBtnPlay.classList.add('is-playing');
+                dom.fsBtnPlay.textContent = '⏹ Detener';
+            }
         } else {
             dom.btnPlay.classList.remove('is-playing');
             dom.btnPlay.innerHTML = `
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                 <span>INICIAR</span>`;
+            if (dom.fsBtnPlay) {
+                dom.fsBtnPlay.classList.remove('is-playing');
+                dom.fsBtnPlay.textContent = '▶ Iniciar';
+            }
         }
     }
 
@@ -3636,7 +3688,8 @@
                 dom.monitorTrackLabel.textContent = `VISTA DUAL · PISTA A (${state.beatsPerBar}T) + PISTA B (${bLen}T)`;
             }
         } else if (state.activeTrack === 'A') {
-            dom.monitorTrackLabel.textContent = `PISTA A · PRINCIPAL (${state.beatsPerBar}T · ${state.currentBPM} BPM)`;
+            const compInfo = state.numMeasures > 1 ? `${state.numMeasures} comp. · ` : '';
+            dom.monitorTrackLabel.textContent = `PISTA A · PRINCIPAL (${compInfo}${state.beatsPerBar}T · ${state.currentBPM} BPM)`;
         } else {
             const bLen = state.trackBMode !== 'sync' ? state.trackBBeats : state.beatsPerBar;
             if (state.trackBMode === 'poly') {
@@ -3660,17 +3713,27 @@
     function renderBeatTabs() {
         const trackData = getActiveTrackBeats();
         const activeClass = state.activeTrack === 'A' ? 'active-a' : 'active-b';
+        const mBeats = getActiveMeasureBeats();
         let html = '';
         trackData.forEach((beat, idx) => {
             const total = beat.states.length;
             const isActive = idx === state.selectedBeatIndex;
+            const label = mBeats && state.activeTrack === 'A'
+                ? `C${Math.floor(idx / mBeats) + 1}·T${(idx % mBeats) + 1}`
+                : `T${idx + 1}`;
             html += `<button type="button" class="beat-tab ${isActive ? activeClass : ''}" data-beat-tab="${idx}">
-                T${idx + 1}
+                ${label}
                 <span class="beat-tab-sub">${total}n</span>
             </button>`;
         });
         dom.beatTabsContainer.innerHTML = html;
-        dom.editingBeatTitle.textContent = `Editando Tiempo ${state.selectedBeatIndex + 1} (Pista ${state.activeTrack})`;
+        if (mBeats && state.activeTrack === 'A') {
+            const cNum = Math.floor(state.selectedBeatIndex / mBeats) + 1;
+            const bNum = (state.selectedBeatIndex % mBeats) + 1;
+            dom.editingBeatTitle.textContent = `Editando Compás ${cNum}, Tiempo ${bNum} (Pista A)`;
+        } else {
+            dom.editingBeatTitle.textContent = `Editando Tiempo ${state.selectedBeatIndex + 1} (Pista ${state.activeTrack})`;
+        }
     }
 
     function renderEditor() {
@@ -3731,7 +3794,8 @@
         syncBPMUI(state.currentBPM);
         if (dom.selectMeter) dom.selectMeter.value = state.selectedMeter || 'custom';
         if (dom.toggleAbbrSig) dom.toggleAbbrSig.checked = state.abbrTimeSig;
-        dom.beatsDisplay.textContent = state.beatsPerBar;
+        dom.beatsDisplay.textContent = state.numMeasures > 1 ? state.beatsPerMeasure : state.beatsPerBar;
+        if (dom.measuresDisplay) dom.measuresDisplay.textContent = state.numMeasures || 1;
         dom.beatsBDisplay.textContent = state.trackBBeats;
         if (dom.selectTrackBMode) {
             dom.selectTrackBMode.value = state.trackBAutoMode ? 'auto' : state.trackBMode;
@@ -3873,6 +3937,8 @@
         const lesson = TRAINING_CURRICULUM.find((l) => l.id === lessonId);
         if (!lesson) return;
         state.beatsPerBar = lesson.beatsPerBar;
+        state.beatsPerMeasure = lesson.beatsPerBar;
+        state.numMeasures = 1;
         state.selectedMeter = 'custom';
         state.timeSigNum = lesson.beatsPerBar;
         state.timeSigDen = 4;
@@ -3964,6 +4030,8 @@
         }
 
         state.beatsPerBar = slice.length;
+        state.beatsPerMeasure = slice.length;
+        state.numMeasures = 1;
         state.selectedMeter = 'custom';
         state.timeSigNum = slice.length;
         state.timeSigDen = 4;
@@ -4005,6 +4073,8 @@
         activeRoutine = null;
 
         state.beatsPerBar = jathi;
+        state.beatsPerMeasure = jathi;
+        state.numMeasures = 1;
         state.selectedMeter = 'custom';
         state.timeSigNum = jathi;
         state.timeSigDen = 4;
@@ -4058,6 +4128,8 @@
                     : 'Distinto Gati · Distinto Jathi';
 
         state.beatsPerBar = jathiA;
+        state.beatsPerMeasure = jathiA;
+        state.numMeasures = 1;
         state.selectedMeter = 'custom';
         state.timeSigNum = jathiA;
         state.timeSigDen = 4;
@@ -4135,6 +4207,8 @@
         const samSet = new Set(angaSams);
 
         state.beatsPerBar = totalBeats;
+        state.beatsPerMeasure = totalBeats;
+        state.numMeasures = 1;
         state.selectedMeter = 'custom';
         state.timeSigNum = totalBeats;
         state.timeSigDen = 4;
@@ -4208,6 +4282,8 @@
         const startMatra = (leadIn % gati) + 1;
 
         state.beatsPerBar = totalBeats;
+        state.beatsPerMeasure = totalBeats;
+        state.numMeasures = 1;
         state.selectedMeter = 'custom';
         state.timeSigNum = beats;
         state.timeSigDen = 4;
@@ -4254,6 +4330,8 @@
         const d = defs[type] || defs.srotovaha;
 
         state.beatsPerBar = d.beats;
+        state.beatsPerMeasure = d.beats;
+        state.numMeasures = 1;
         state.selectedMeter = 'custom';
         state.timeSigNum = d.beats;
         state.timeSigDen = 4;
@@ -4290,6 +4368,8 @@
         activeRoutine = null;
 
         state.beatsPerBar = 6;
+        state.beatsPerMeasure = 6;
+        state.numMeasures = 1;
         state.selectedMeter = 'custom';
         state.timeSigNum = 6;
         state.timeSigDen = 4;
@@ -4334,6 +4414,8 @@
 
         const isAtita = mode === 'atita';
         state.beatsPerBar = 4;
+        state.beatsPerMeasure = 4;
+        state.numMeasures = 1;
         state.selectedMeter = '4/4';
         state.timeSigNum = 4;
         state.timeSigDen = 4;
@@ -4523,6 +4605,8 @@
         });
         if (dom.btnQuickRests) dom.btnQuickRests.classList.add('is-active');
         if (dom.btnQuickRestore) dom.btnQuickRestore.classList.remove('hidden');
+        if (dom.fsBtnRests) dom.fsBtnRests.classList.add('is-active');
+        if (dom.fsBtnRestore) dom.fsBtnRestore.classList.remove('hidden');
         syncAllUI();
         saveState();
     }
@@ -4533,6 +4617,8 @@
         preRestSnapshotA = null;
         if (dom.btnQuickRests) dom.btnQuickRests.classList.remove('is-active');
         if (dom.btnQuickRestore) dom.btnQuickRestore.classList.add('hidden');
+        if (dom.fsBtnRests) dom.fsBtnRests.classList.remove('is-active');
+        if (dom.fsBtnRestore) dom.fsBtnRestore.classList.add('hidden');
         syncAllUI();
         saveState();
     }
@@ -4945,6 +5031,8 @@
         if (resolvedCat !== 'poly' && resolvedCat !== 'polypulse' && resolvedCat !== 'nadai') {
             state.beatsPerBar = numBeats;
         }
+        state.beatsPerMeasure = state.beatsPerBar;
+        state.numMeasures = 1;
         state.selectedMeter = 'custom';
         state.timeSigNum = state.beatsPerBar;
         state.timeSigDen = 4;
@@ -5146,6 +5234,8 @@
         try {
             const payload = {
                 beatsPerBar: state.beatsPerBar,
+                beatsPerMeasure: state.beatsPerMeasure,
+                numMeasures: state.numMeasures,
                 currentBPM: state.currentBPM,
                 selectedMeter: state.selectedMeter,
                 timeSigNum: state.timeSigNum,
@@ -5390,85 +5480,99 @@
             selector: null,
             mobileTab: 'tempo',
             title: 'Bienvenido a METRÓNOMO PRO',
-            desc: 'Este recorrido interactivo te mostrará paso a paso cómo aprovechar cada herramienta para explorar, construir y dominar el ritmo en celular, tablet o escritorio.',
-            tip: 'Puedes avanzar o retroceder libremente en cualquier momento.'
+            desc: 'Este recorrido interactivo de 14 pasos te mostrará cómo aprovechar cada herramienta para explorar, construir y dominar el ritmo en escritorio, tablet o celular.',
+            tip: 'Puedes avanzar, retroceder o cerrar el tutorial en cualquier momento.'
         },
         {
             selector: '#monitor-section',
             mobileTab: 'tempo',
             title: 'Partitura Multi-Sistema, Fraccionario y Cursor',
-            desc: 'Aquí ves la partitura en sistemas de 4 tiempos por fila (2 en celular) con notación musical tradicional: puntillos, silencios consolidados, síncopas y sílabas Solkattu. Haz clic en cualquier nota para cambiar su estado o en el fraccionario para abreviar 4/4 (C) y 2/2.',
-            tip: 'El botón «Cursor: ON» activa la línea brillante y el desplazamiento vertical automático.'
+            desc: 'Visualiza la partitura en sistemas completos con notación musical tradicional: puntillos, silencios vectoriales, ligaduras y sílabas rítmicas (Solkattu). Haz clic en cualquier nota para cambiar su estado o en el fraccionario para abreviar 4/4 (C) y 2/2 (Alla Breve).',
+            tip: 'Activa «Cursor: ON» (tecla C) para seguir cada figura con desplazamiento inteligente.'
         },
         {
             selector: '.track-tabs',
             mobileTab: 'tempo',
-            title: 'Pista A, Pista B y Vista Dual',
-            desc: 'Trabaja con dos capas rítmicas simultáneas: Pista A (principal) y Pista B (polimetría, polirritmia o unidad de tiempo). Al activar Pista B, el botón «Vista Dual» apila ambas partituras para ver su alineación exacta.',
-            tip: 'Atajos de teclado en escritorio: teclas A y B para alternar pistas.'
+            title: 'Pista A, Pista B Automática y Vista Dual',
+            desc: 'Trabaja con dos capas rítmicas simultáneas: Pista A (principal) y Pista B (acompañamiento, unidad de tiempo, polimetría o polirritmia). Con «Modo Pista B: Automático», cada entrenamiento configura Pista B por ti y «Vista Dual» (tecla D) apila ambas partituras.',
+            tip: 'En escritorio usa las teclas A y B para alternar rápidamente entre pistas.'
         },
         {
-            selector: '.monitor-actions',
+            selector: '#btn-quick-rests',
             mobileTab: 'tempo',
-            title: 'Zoom, Silencios Aleatorios, Pad, PDF, MIDI y Compartir',
-            desc: 'Sin necesidad de bajar la pantalla tienes: Zoom (🔍−/🔍+) con seguimiento inteligente, «🎲 Silencios» (tecla R) para crear silencios aleatorios sobre tu ejercicio actual, «🎯 Pad» de precisión 0 ms, descarga directa en PDF blanco y negro, exportación MIDI (.mid) y enlace para compartir.',
-            tip: 'Al pulsar «🎲 Silencios» aparece «↩ Notas» al lado para restaurar el ejercicio original.'
+            title: 'Silencios Aleatorios, Zoom, PDF, MIDI y Compartir',
+            desc: 'Directamente en la barra superior del monitor tienes Zoom (🔍−/🔍+), «🎲 Silencios» (tecla R) para convertir aleatoriamente notas del ejercicio actual en silencios reales, «↩ Notas» para restaurarlas, descarga directa en PDF blanco/negro, exportación MIDI (.mid) y Compartir enlace.',
+            tip: 'Usa «🎲 Silencios» sobre cualquier ejercicio para entrenar lectura espontánea y pulso interno.'
         },
         {
-            selector: '#card-tempo',
+            selector: '#btn-fullscreen-score',
             mobileTab: 'tempo',
-            title: 'Tempo (20–400 BPM), Italiano, Laya y Tap Tempo',
-            desc: 'Ajusta el pulso desde 20 hasta 400 BPM viendo al mismo tiempo el nombre tradicional en italiano (Largo, Andante, Allegro, Prestissimo...) y el rango Laya.',
-            tip: 'Usa «Tap Tempo» (o la tecla T) para marcar un tempo golpeando el pulso.'
-        },
-        {
-            selector: '#card-meter',
-            mobileTab: 'tempo',
-            title: 'Compases, Polimetría y Polirritmia a:b',
-            desc: 'Elige entre compases simples (2/4, 3/4, 4/4, 3/8, 2/2...), compuestos (6/8, 9/8, 12/8, 15/8) y de amalgama (5/8, 7/8, 8/8 Aksak...). Con Pista B activa puedes elegir Polimetría (calcula cuándo coincide el Tiempo 1) o Polirritmia a:b (calcula el BPM independiente de B).',
-            tip: 'En Modo Particiones, cambiar el compás distribuye todas las particiones sin borrarlas.'
-        },
-        {
-            selector: '#card-mixer',
-            mobileTab: 'audio',
-            title: 'Mezclador, Voz Solkattu, Paneo L/R y Dron',
-            desc: 'Controla el volumen de Pista A, Pista B y Pulso Tala, elige entre 6 timbres percusivos o la Voz Solkattu sintetizada, separa Pista A/B por izquierda/derecha con audífonos y activa el Dron armónico de referencia (Do a Si).',
-            tip: 'La Voz Solkattu funciona 100% offline y en GitHub Pages sin latencia.'
-        },
-        {
-            selector: '#card-trainers',
-            mobileTab: 'trainers',
-            title: 'Entrenadores Avanzados de Estudio',
-            desc: 'Activa Cuenta Previa (1 o 2 compases), Swing / Feel (50%–75%), Bucle de Sección A–B para repetir solo un pasaje, Entrenador de Silencios (compases mudos o aleatorios) y Acelerador Progresivo.',
-            tip: 'Combina Bucle A–B + Acelerador Progresivo para dominar pasajes difíciles.'
+            title: 'Pantalla Completa de Partitura y Controles Ocultables',
+            desc: 'Pulsa «⛶ Pantalla» (o la tecla M) para expandir la partitura a toda la pantalla. En este modo aparece una barra minimalista con solo lo esencial (Iniciar/Detener, BPM, Zoom, Silencios Aleatorios, Pad y Salir).',
+            tip: 'Pulsa «👁 Ocultar» (o tecla H) para ver el 100 % de la pantalla limpia; toca «⚙ Controles» para mostrarla de nuevo.'
         },
         {
             selector: '#btn-toggle-pad',
             mobileTab: 'tempo',
             title: 'Evaluador de Precisión (Pad Táctil 0 ms)',
-            desc: 'Pulsa el botón «🎯 Pad» para abrir el Pad de Precisión justo debajo de la partitura. Al tocarlo con el dedo (o tecla P) evalúa al instante tu precisión en milisegundos sin quitar la vista de las figuras.',
-            tip: 'Responde en el instante exacto en que tu dedo toca la pantalla (pointerdown).'
+            desc: 'Pulsa «🎯 Pad» para abrir el Pad de Precisión justo debajo de la partitura (también disponible en Pantalla Completa). Al golpearlo con el dedo o la tecla P mide tu desviación exacta en milisegundos sin quitar la vista de las figuras.',
+            tip: 'Responde al instante exacto del contacto (pointerdown) sin retardo.'
+        },
+        {
+            selector: '#card-tempo',
+            mobileTab: 'tempo',
+            title: 'Tempo (20–400 BPM), Italiano, Velocidad (Laya) y Tap Tempo',
+            desc: 'Ajusta el pulso desde 20 hasta 400 BPM viendo a la vez el término clásico en italiano (Largo, Andante, Allegro, Prestissimo...) y el rango de velocidad carnática (Laya).',
+            tip: 'Usa «Tap Tempo» (tecla T) o las flechas ↑/↓ (+Shift = ±5 BPM) para fijar el pulso.'
+        },
+        {
+            selector: '#card-meter',
+            mobileTab: 'tempo',
+            title: 'Compases, Cantidad de Compases y Polimetría / Polirritmia',
+            desc: 'Elige compases simples, compuestos o de amalgama, y usa «Cantidad de Compases (− / +)» para agregar los compases que necesites sin cambiar el compás (con barras divisorias sólidas y numeración Comp. 1, Comp. 2...). Con Pista B activa puedes usar Polimetría o Polirritmia a:b.',
+            tip: 'Al agregar compases, cada nuevo compás copia el patrón anterior y puedes editarlo de forma independiente.'
         },
         {
             selector: '#editor-section',
             mobileTab: 'editor',
             title: 'Editor de Tiempos, Bases Anidadas y Articulaciones',
-            desc: 'Selecciona cada tiempo, elige su base (Simple, Binaria, Ternaria, Cuaternaria), ajusta subdivisiones anidadas, copia/pega o aplica a todos, y cicla cada nota entre Acento (>), Normal (•), Ligadura (⌒) y Silencio (—).',
-            tip: 'Las notas ligadas y silencios consecutivos se escriben automáticamente con puntillos.'
+            desc: 'Selecciona cualquier tiempo (o Compás y Tiempo como C1·T1, C2·T1 cuando tienes varios compases), elige su base (Simple, Binaria, Ternaria, Cuaternaria), ajusta subdivisiones anidadas y cicla cada nota entre Acento (>), Normal (•), Ligadura (⌒) y Silencio (—).',
+            tip: 'Usa «Copiar T», «Pegar T» y «Aplicar a todos» para construir varios compases en segundos.'
+        },
+        {
+            selector: '#card-mixer',
+            mobileTab: 'audio',
+            title: 'Mezclador, Voz Silábica (Solkattu), Paneo L/R y Dron',
+            desc: 'Regula el volumen de Pista A, Pista B y Pulso guía, elige entre 6 timbres percusivos o la Voz Silábica sintetizada (Solkattu), separa Pista A/B en izquierda/derecha con audífonos y activa el Dron armónico de referencia (Do a Si).',
+            tip: 'La síntesis vocal funciona 100 % offline sin depender de internet.'
+        },
+        {
+            selector: '#card-trainers',
+            mobileTab: 'trainers',
+            title: 'Entrenadores Avanzados de Estudio',
+            desc: 'Combina Cuenta Previa (1 o 2 compases), Swing / Feel (50 %–75 %), Bucle de Sección (Loop A–B), Entrenador de Silencios por compases (fijos o aleatorios), Acelerador Progresivo (Accelerando), Flash visual y Vibración móvil.',
+            tip: 'En varios compases, tanto la Cuenta Previa como el Entrenador de Silencios respetan el compás real.'
         },
         {
             selector: '#btn-training',
             mobileTab: 'tempo',
-            title: 'Plan de Práctica Guiada (Nivel 1–7), Particiones, Jathis y Laboratorio',
-            desc: 'Abre «Entrenamiento» para seguir el Plan Guiado progresivo desde el Nivel 1 hasta el Nivel 7 con autoevaluación automática y racha diaria, entrenar Particiones, Jathis y combinaciones verticales, Talas con gestos manuales (Kriya), Calculadora de Mukthayi, Yatis, Trikala y Generador Aleatorio.',
-            tip: 'Cada recurso tiene su propio botón «? Guía» que se abre encima sin cerrar el currículo.'
+            title: 'Plan de Práctica Guiada Progresiva (Nivel 1 al 7)',
+            desc: 'Abre «Entrenamiento» para seguir el Plan Guiado paso a paso desde el Nivel 1 (Subdivisiones) hasta el Nivel 7 (Ciclos y Cadencias), con barra de avance, racha diaria y Autoevaluación que ajusta el tempo o avanza de nivel automáticamente.',
+            tip: 'Cada sección incluye un botón «? Guía» con teoría occidental (y términos carnáticos) que se abre encima sin cerrar el currículo.'
+        },
+        {
+            selector: '#btn-training',
+            mobileTab: 'tempo',
+            title: 'Particiones, Acentuaciones Cruzadas (Jathis) y Laboratorio',
+            desc: 'Dentro de «Entrenamiento» también dispones de todas las Particiones (3 a 8), el Explorador de Acentuaciones Cruzadas (15 Jathis y 66 combinaciones verticales), 35 ciclos métricos (Talas) con gestos manuales (Kriya), Calculadora de Cadencias Triples (Mukthayi), Formas Geométricas (Yatis), Triple Velocidad (Trikala), Resoluciones Desplazadas (Atita/Anagata) y Generador Aleatorio.',
+            tip: 'En Particiones puedes cambiar el compás después de cargarlas para distribuirlas sin perder ninguna célula.'
         },
         {
             selector: '#btn-routines',
             mobileTab: 'tempo',
-            title: 'Rutinas de Estudio y Presets JSON',
-            desc: 'Encadena varios ejercicios en «Rutinas» con cambio automático cada N compases, y guarda o exporta tus propios patrones en «Presets» para usarlos cuando quieras.',
-            tip: '¡Listo! Ya conoces todas las herramientas de METRÓNOMO PRO.'
+            title: 'Rutinas de Estudio, Presets JSON y Atajos',
+            desc: 'Encadena ejercicios en «Rutinas» con cambio automático cada N compases, guarda o exporta tus propios patrones en «Presets» y consulta todos los atajos de teclado en «Ayuda».',
+            tip: '¡Listo! Ya dominas todas las herramientas de METRÓNOMO PRO.'
         }
     ];
 
@@ -5541,6 +5645,106 @@
         if (dom.evalModal) dom.evalModal.classList.remove('open');
     }
 
+    function setNumMeasures(targetCount) {
+        const mBeats = Math.max(1, state.beatsPerMeasure || state.beatsPerBar || 4);
+        const maxMeasures = Math.max(1, Math.min(16, Math.floor(64 / mBeats)));
+        const nextCount = clamp(targetCount, 1, maxMeasures);
+        if (nextCount === state.numMeasures) return;
+
+        // Conserva el compás actual (selectedMeter, timeSigNum, timeSigDen) intacto
+        const prevCount = state.numMeasures || 1;
+        state.beatsPerMeasure = mBeats;
+        state.numMeasures = nextCount;
+        state.beatsPerBar = nextCount * mBeats;
+        preRestSnapshotA = null;
+        if (dom.btnQuickRests) dom.btnQuickRests.classList.remove('is-active');
+        if (dom.btnQuickRestore) dom.btnQuickRestore.classList.add('hidden');
+        if (dom.fsBtnRests) dom.fsBtnRests.classList.remove('is-active');
+        if (dom.fsBtnRestore) dom.fsBtnRestore.classList.add('hidden');
+
+        if (nextCount > prevCount) {
+            const templateA = state.tracks.A.slice(-mBeats);
+            const templateB = state.trackBMode === 'sync' ? state.tracks.B.slice(-mBeats) : null;
+            for (let m = prevCount; m < nextCount; m++) {
+                for (let b = 0; b < mBeats; b++) {
+                    state.tracks.A.push(templateA[b] ? cloneBeat(templateA[b]) : createBeat(1));
+                    if (templateB) {
+                        state.tracks.B.push(templateB[b] ? cloneBeat(templateB[b]) : createBeat(1));
+                    }
+                }
+            }
+        } else {
+            state.tracks.A.length = state.beatsPerBar;
+            if (state.trackBMode === 'sync') {
+                state.tracks.B.length = state.beatsPerBar;
+            }
+        }
+
+        if (state.loopEndBeat > state.beatsPerBar) state.loopEndBeat = state.beatsPerBar;
+        if (state.loopStartBeat > state.loopEndBeat) state.loopStartBeat = 1;
+        ensureTrackLengths();
+        syncAllUI();
+        saveState();
+    }
+
+    function setFsToolsHidden(hidden) {
+        fsToolsHidden = !!hidden;
+        if (dom.monitorSection) {
+            dom.monitorSection.classList.toggle('fs-tools-hidden', isScoreFullscreen && fsToolsHidden);
+        }
+        if (dom.fsToolbar) {
+            dom.fsToolbar.classList.toggle('hidden', !isScoreFullscreen || fsToolsHidden);
+        }
+        if (dom.fsBtnShowTools) {
+            dom.fsBtnShowTools.classList.toggle('hidden', !isScoreFullscreen || !fsToolsHidden);
+        }
+    }
+
+    function enterScoreFullscreen() {
+        if (isScoreFullscreen) return;
+        isScoreFullscreen = true;
+        fsToolsHidden = false;
+        document.body.classList.add('score-fullscreen');
+        if (dom.btnFullscreenScore) dom.btnFullscreenScore.classList.add('is-active');
+        setFsToolsHidden(false);
+        updatePlayButtonUI();
+        if (dom.fsBpmVal) dom.fsBpmVal.textContent = `${state.currentBPM} BPM`;
+        if (dom.fsBtnPad && dom.cardPrecision) {
+            dom.fsBtnPad.classList.toggle('is-active', !dom.cardPrecision.classList.contains('hidden'));
+        }
+        // Intentar Fullscreen nativo del navegador (con respaldo CSS 100% funcional en iOS/PWA)
+        try {
+            const el = document.documentElement;
+            if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+            else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+        } catch {}
+        setTimeout(() => renderNotationSVG(), 80);
+    }
+
+    function exitScoreFullscreen() {
+        if (!isScoreFullscreen) return;
+        isScoreFullscreen = false;
+        fsToolsHidden = false;
+        document.body.classList.remove('score-fullscreen');
+        if (dom.monitorSection) dom.monitorSection.classList.remove('fs-tools-hidden');
+        if (dom.btnFullscreenScore) dom.btnFullscreenScore.classList.remove('is-active');
+        if (dom.fsToolbar) dom.fsToolbar.classList.add('hidden');
+        if (dom.fsBtnShowTools) dom.fsBtnShowTools.classList.add('hidden');
+        try {
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            }
+        } catch {}
+        setTimeout(() => renderNotationSVG(), 80);
+    }
+
+    function toggleScoreFullscreen() {
+        if (isScoreFullscreen) exitScoreFullscreen();
+        else enterScoreFullscreen();
+    }
+
     // =========================================================================
     // 13. EVENT LISTENERS
     // =========================================================================
@@ -5572,6 +5776,8 @@
             if (isPlaying) stopMetronome();
             activeRoutine = null;
             state.beatsPerBar = 4;
+            state.beatsPerMeasure = 4;
+            state.numMeasures = 1;
             state.selectedMeter = '4/4';
             state.timeSigNum = 4;
             state.timeSigDen = 4;
@@ -5735,6 +5941,35 @@
             syncAllUI();
             saveState();
         });
+        if (dom.btnFullscreenScore) {
+            dom.btnFullscreenScore.addEventListener('click', toggleScoreFullscreen);
+        }
+        if (dom.fsBtnExit) dom.fsBtnExit.addEventListener('click', exitScoreFullscreen);
+        if (dom.fsBtnHideTools) dom.fsBtnHideTools.addEventListener('click', () => setFsToolsHidden(true));
+        if (dom.fsBtnShowTools) dom.fsBtnShowTools.addEventListener('click', () => setFsToolsHidden(false));
+        if (dom.fsBtnPlay) dom.fsBtnPlay.addEventListener('click', togglePlay);
+        if (dom.fsBpmMinus) dom.fsBpmMinus.addEventListener('click', () => updateBPM(state.currentBPM - 1, true));
+        if (dom.fsBpmPlus) dom.fsBpmPlus.addEventListener('click', () => updateBPM(state.currentBPM + 1, true));
+        if (dom.fsZoomIn) dom.fsZoomIn.addEventListener('click', () => dom.btnZoomIn && dom.btnZoomIn.click());
+        if (dom.fsZoomOut) dom.fsZoomOut.addEventListener('click', () => dom.btnZoomOut && dom.btnZoomOut.click());
+        if (dom.fsBtnRests) dom.fsBtnRests.addEventListener('click', applyRandomRestsToCurrentExercise);
+        if (dom.fsBtnRestore) dom.fsBtnRestore.addEventListener('click', restoreNotesBeforeRandomRests);
+        if (dom.fsBtnPad) {
+            dom.fsBtnPad.addEventListener('click', () => {
+                if (!dom.cardPrecision) return;
+                const isHidden = dom.cardPrecision.classList.toggle('hidden');
+                if (dom.btnTogglePad) dom.btnTogglePad.classList.toggle('is-active', !isHidden);
+                dom.fsBtnPad.classList.toggle('is-active', !isHidden);
+            });
+        }
+        const handleNativeFsChange = () => {
+            const nativeActive = !!(document.fullscreenElement || document.webkitFullscreenElement);
+            if (!nativeActive && isScoreFullscreen) {
+                exitScoreFullscreen();
+            }
+        };
+        document.addEventListener('fullscreenchange', handleNativeFsChange);
+        document.addEventListener('webkitfullscreenchange', handleNativeFsChange);
         dom.btnCursorToggle.addEventListener('click', () => {
             state.cursorEnabled = !state.cursorEnabled;
             syncAllUI();
@@ -5830,8 +6065,15 @@
                 return;
             }
 
-            state.beatsPerBar = preset.beats;
-            state.tracks.A = preset.build();
+            const maxMeasuresForPreset = Math.max(1, Math.min(16, Math.floor(64 / preset.beats)));
+            state.numMeasures = clamp(state.numMeasures || 1, 1, maxMeasuresForPreset);
+            state.beatsPerMeasure = preset.beats;
+            state.beatsPerBar = preset.beats * state.numMeasures;
+            const built = [];
+            for (let m = 0; m < state.numMeasures; m++) {
+                built.push(...preset.build());
+            }
+            state.tracks.A = built;
             state.selectedBeatIndex = 0;
             state.activeLessonId = null;
             ensureTrackLengths();
@@ -5844,26 +6086,72 @@
             saveState();
         });
         dom.beatsMinus.addEventListener('click', () => {
-            if (state.beatsPerBar <= 1) return;
-            state.beatsPerBar--;
+            const curMeasureBeats = state.numMeasures > 1 ? state.beatsPerMeasure : state.beatsPerBar;
+            if (curMeasureBeats <= 1) return;
+            const nextMeasureBeats = curMeasureBeats - 1;
+            const nMeas = state.numMeasures || 1;
+            if (nMeas > 1) {
+                const nextA = [];
+                const nextB = [];
+                for (let m = 0; m < nMeas; m++) {
+                    const start = m * curMeasureBeats;
+                    for (let b = 0; b < nextMeasureBeats; b++) {
+                        nextA.push(state.tracks.A[start + b] ? cloneBeat(state.tracks.A[start + b]) : createBeat(1));
+                        if (state.trackBMode === 'sync') {
+                            nextB.push(state.tracks.B[start + b] ? cloneBeat(state.tracks.B[start + b]) : createBeat(1));
+                        }
+                    }
+                }
+                state.tracks.A = nextA;
+                if (state.trackBMode === 'sync') state.tracks.B = nextB;
+            }
+            state.beatsPerMeasure = nextMeasureBeats;
+            state.beatsPerBar = nextMeasureBeats * nMeas;
             state.selectedMeter = 'custom';
-            state.timeSigNum = state.beatsPerBar;
+            state.timeSigNum = nextMeasureBeats;
             state.timeSigDen = 4;
             ensureTrackLengths();
             syncAllUI();
             saveState();
         });
         dom.beatsPlus.addEventListener('click', () => {
-            if (state.beatsPerBar >= 29) return;
-            state.beatsPerBar++;
+            const curMeasureBeats = state.numMeasures > 1 ? state.beatsPerMeasure : state.beatsPerBar;
+            const nMeas = state.numMeasures || 1;
+            if (curMeasureBeats >= 29 || (curMeasureBeats + 1) * nMeas > 64) return;
+            const nextMeasureBeats = curMeasureBeats + 1;
+            if (nMeas > 1) {
+                const nextA = [];
+                const nextB = [];
+                for (let m = 0; m < nMeas; m++) {
+                    const start = m * curMeasureBeats;
+                    for (let b = 0; b < curMeasureBeats; b++) {
+                        nextA.push(state.tracks.A[start + b] ? cloneBeat(state.tracks.A[start + b]) : createBeat(1));
+                        if (state.trackBMode === 'sync') {
+                            nextB.push(state.tracks.B[start + b] ? cloneBeat(state.tracks.B[start + b]) : createBeat(1));
+                        }
+                    }
+                    nextA.push(createBeat(1));
+                    if (state.trackBMode === 'sync') nextB.push(createBeat(1));
+                }
+                state.tracks.A = nextA;
+                if (state.trackBMode === 'sync') state.tracks.B = nextB;
+            }
+            state.beatsPerMeasure = nextMeasureBeats;
+            state.beatsPerBar = nextMeasureBeats * nMeas;
             state.selectedMeter = 'custom';
-            state.timeSigNum = state.beatsPerBar;
+            state.timeSigNum = nextMeasureBeats;
             state.timeSigDen = 4;
             state.kriyaLabels = null;
             ensureTrackLengths();
             syncAllUI();
             saveState();
         });
+        if (dom.measuresMinus) {
+            dom.measuresMinus.addEventListener('click', () => setNumMeasures((state.numMeasures || 1) - 1));
+        }
+        if (dom.measuresPlus) {
+            dom.measuresPlus.addEventListener('click', () => setNumMeasures((state.numMeasures || 1) + 1));
+        }
         dom.selectTrackBMode.addEventListener('change', (e) => {
             const val = e.target.value;
             if (val === 'auto') {
@@ -6302,6 +6590,10 @@
         // Keyboard shortcuts
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
+                if (isScoreFullscreen) {
+                    exitScoreFullscreen();
+                    return;
+                }
                 if (dom.resourceHelpModal && dom.resourceHelpModal.classList.contains('open')) {
                     closeResourceHelpOnly();
                     return;
@@ -6317,6 +6609,8 @@
             else if (e.key === 't' || e.key === 'T') { e.preventDefault(); handleTap(); }
             else if (e.key === 'p' || e.key === 'P') { e.preventDefault(); evaluatePrecisionHit(); }
             else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); applyRandomRestsToCurrentExercise(); }
+            else if (e.key === 'm' || e.key === 'M') { e.preventDefault(); toggleScoreFullscreen(); }
+            else if (e.key === 'h' || e.key === 'H') { if (isScoreFullscreen) { e.preventDefault(); setFsToolsHidden(!fsToolsHidden); } }
             else if (e.key === 'ArrowUp') { e.preventDefault(); updateBPM(state.currentBPM + (e.shiftKey ? 5 : 1), true); }
             else if (e.key === 'ArrowDown') { e.preventDefault(); updateBPM(state.currentBPM - (e.shiftKey ? 5 : 1), true); }
             else if (e.key === 'c' || e.key === 'C') { state.cursorEnabled = !state.cursorEnabled; syncAllUI(); saveState(); }
