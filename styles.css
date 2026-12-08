@@ -463,15 +463,30 @@ button {
 }
 
 @media (min-width: 768px) and (max-width: 1023px) {
+    body { padding: 10px; }
     .col-left,
     .desktop-tools-row {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 14px;
-        align-items: start;
+        gap: 12px;
+        align-items: stretch;
     }
     .col-left > .play-btn {
         grid-column: span 2;
+        padding: 14px;
+    }
+    .col-left > .card,
+    .desktop-tools-row > .card {
+        padding: 13px;
+        gap: 10px;
+    }
+    .base-grid {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .nested-row {
+        grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
     }
 }
 
@@ -1101,10 +1116,17 @@ input[type=range]::-webkit-slider-thumb {
         text-overflow: ellipsis;
     }
     .card { padding: 11px; gap: 10px; }
+    .card-title { flex-wrap: wrap; row-gap: 6px; }
+    .beat-tools { gap: 5px; }
+    .mini-btn { padding: 5px 8px; font-size: 9.5px; }
     #bpm-input { font-size: 2.75rem; width: 104px; }
     .toggle-row { font-size: 11px; }
     .beat-tabs-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .step-btn { height: 38px; font-size: 16px; }
+    .nested-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px;
+    }
 }
 
 /* Toggle Switch */
@@ -1294,32 +1316,52 @@ body.dark-mode .base-btn.active {
     background-color: var(--bg-subtle);
     border: 1px solid var(--border-color);
     border-radius: 8px;
-    padding: 12px;
+    padding: 10px;
 }
 
 .nested-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
     gap: 8px;
-    overflow-x: auto;
-    padding-bottom: 4px;
+    overflow: visible;
 }
 
 .nested-card {
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     background-color: var(--bg-panel);
-    padding: 8px;
-    border-radius: 6px;
+    padding: 8px 6px;
+    border-radius: 8px;
     border: 1px solid var(--border-color);
-    min-width: 84px;
-    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    gap: 6px;
+}
+.nested-card:only-child {
+    grid-column: 1 / -1;
+}
+.nested-card .counter-group {
+    gap: 6px;
+    justify-content: center;
+    flex-wrap: nowrap;
+}
+.nested-card .square-btn {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+}
+.nested-card .counter-val {
+    min-width: 22px;
+    font-size: 16px;
 }
 .nested-card-label {
     font-size: 10px;
     font-weight: 800;
     color: var(--text-muted);
     text-transform: uppercase;
+    text-align: center;
 }
 
 /* Pattern Builder Steps */
