@@ -1287,7 +1287,8 @@
         volPulse: 0.5,
         panA: 0,
         panB: 0,
-        soundTimbre: 'solkattu', // solkattu | woodblock | clave | rimshot | cowbell | hihat | digital
+        soundTimbre: 'solkattu', // Pista A: solkattu | woodblock | clave | rimshot | cowbell | hihat | digital
+        soundTimbreB: 'woodblock', // Pista B independiente: woodblock | solkattu | clave | rimshot | cowbell | hihat | digital
         solkattuVoiceOn: false,
         pitchDiff: true,
         droneOn: false,
@@ -1498,6 +1499,7 @@
             if (parsed.panA !== undefined) state.panA = clamp(parsed.panA, -1, 1);
             if (parsed.panB !== undefined) state.panB = clamp(parsed.panB, -1, 1);
             if (parsed.soundTimbre) state.soundTimbre = parsed.soundTimbre;
+            if (parsed.soundTimbreB) state.soundTimbreB = parsed.soundTimbreB;
             if (parsed.solkattuVoiceOn !== undefined) state.solkattuVoiceOn = !!parsed.solkattuVoiceOn;
             if (parsed.pitchDiff !== undefined) state.pitchDiff = !!parsed.pitchDiff;
             if (parsed.droneNote) state.droneNote = parsed.droneNote;
@@ -1716,6 +1718,7 @@
         panBSlider: $('pan-b'),
         btnPanSplit: $('btn-pan-split'),
         selectTimbre: $('select-timbre'),
+        selectTimbreB: $('select-timbre-b'),
         toggleSolkattuVoice: $('toggle-solkattu-voice'),
         togglePitchDiff: $('toggle-pitch-diff'),
         toggleDrone: $('toggle-drone'),
@@ -2114,9 +2117,10 @@
         }
 
         const isAccent = type === 'accent';
+        const timbre = isTrackB ? (state.soundTimbreB || 'woodblock') : state.soundTimbre;
 
-        // Si el timbre principal es "solkattu" solo reproduce voz formante
-        if (state.soundTimbre === 'solkattu') {
+        // Si el timbre de esta pista es "solkattu" solo reproduce voz formante
+        if (timbre === 'solkattu') {
             playSolkattuVoice(time, syllable || 'Ta', isAccent, isTrackB, isMuted, noteDurSec);
             return;
         }
@@ -2137,7 +2141,6 @@
         }
 
         const amp = (isAccent ? 0.92 : 0.46) * trackVol;
-        const timbre = state.soundTimbre;
         const dest = getTrackDest(isTrackB, false);
 
         if (timbre === 'woodblock') {
@@ -3807,6 +3810,7 @@
         if (dom.panASlider) dom.panASlider.value = state.panA;
         if (dom.panBSlider) dom.panBSlider.value = state.panB;
         dom.selectTimbre.value = state.soundTimbre;
+        if (dom.selectTimbreB) dom.selectTimbreB.value = state.soundTimbreB || 'woodblock';
         dom.toggleSolkattuVoice.checked = state.solkattuVoiceOn;
         dom.togglePitchDiff.checked = state.pitchDiff;
         if (dom.toggleDrone) dom.toggleDrone.checked = state.droneOn;
@@ -5797,6 +5801,7 @@
             };
             state.currentBPM = 60;
             state.soundTimbre = 'solkattu';
+            state.soundTimbreB = 'woodblock';
             state.activeLessonId = null;
             state.silenceOn = false;
             state.speedTrainerOn = false;
@@ -6184,6 +6189,9 @@
         dom.volBSlider.addEventListener('input', (e) => { state.volB = parseFloat(e.target.value); saveState(); });
         dom.volPulseSlider.addEventListener('input', (e) => { state.volPulse = parseFloat(e.target.value); saveState(); });
         dom.selectTimbre.addEventListener('change', (e) => { state.soundTimbre = e.target.value; saveState(); });
+        if (dom.selectTimbreB) {
+            dom.selectTimbreB.addEventListener('change', (e) => { state.soundTimbreB = e.target.value; saveState(); });
+        }
         dom.toggleSolkattuVoice.addEventListener('change', (e) => { state.solkattuVoiceOn = e.target.checked; saveState(); });
         dom.togglePitchDiff.addEventListener('change', (e) => { state.pitchDiff = e.target.checked; saveState(); });
 

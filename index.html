@@ -406,10 +406,23 @@
                     </div>
 
                     <div class="inline-control" style="padding-top:4px;">
-                        <span class="control-label">Sonido</span>
+                        <span class="control-label text-blue">Sonido Pista A</span>
                         <select id="select-timbre" class="select-input">
                             <option value="solkattu" selected>Solo Voz Solkattu (Síntesis)</option>
                             <option value="woodblock">Woodblock (Madera)</option>
+                            <option value="clave">Clave</option>
+                            <option value="rimshot">Rimshot (Aro)</option>
+                            <option value="cowbell">Cencerro (Cowbell)</option>
+                            <option value="hihat">Hi-Hat</option>
+                            <option value="digital">Click Digital</option>
+                        </select>
+                    </div>
+
+                    <div class="inline-control">
+                        <span class="control-label text-emerald">Sonido Pista B</span>
+                        <select id="select-timbre-b" class="select-input">
+                            <option value="woodblock" selected>Woodblock (Madera)</option>
+                            <option value="solkattu">Solo Voz Solkattu (Síntesis)</option>
                             <option value="clave">Clave</option>
                             <option value="rimshot">Rimshot (Aro)</option>
                             <option value="cowbell">Cencerro (Cowbell)</option>
@@ -531,13 +544,16 @@
                         </label>
                     </div>
                     <div id="silence-config" class="sub-config hidden">
-                        <span>Activos:</span>
+                        <div style="width:100%; font-size:10.5px; color:var(--text-muted); line-height:1.35; margin-bottom:2px;">
+                            Apaga el audio del metrónomo durante compases completos mientras sigues tocando para entrenar tu pulso interno:
+                        </div>
+                        <span>Suenan:</span>
                         <input type="number" id="silence-play-bars" class="mini-num" min="1" max="16" value="3" />
-                        <span>Mudos:</span>
+                        <span>Se silencian:</span>
                         <input type="number" id="silence-mute-bars" class="mini-num" min="1" max="8" value="1" />
                         <label style="display:inline-flex; align-items:center; gap:4px; margin-left:auto; cursor:pointer;">
                             <input type="checkbox" id="toggle-silence-random" />
-                            <span>Compás aleatorio</span>
+                            <span>Compás mudo al azar</span>
                         </label>
                         <div style="width:100%; display:flex; gap:6px; margin-top:4px; padding-top:6px; border-top:1px solid var(--border-color);">
                             <button type="button" id="btn-random-note-rests" class="btn-primary" style="flex:1; padding:6px 8px; font-size:10px;">🎲 Silencios Aleatorios en Notas</button>
