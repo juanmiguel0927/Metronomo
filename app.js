@@ -19,10 +19,11 @@
     }
 
     function getBeatsPerRow() {
-        // Muestra siempre el compás completo por fila (hasta 4 tiempos; si el compás tiene 2 o 3 tiempos, agrupa por compás exacto)
+        // Muestra la cantidad de compases horizontales elegida por el usuario (por defecto 4 compases por fila antes de bajar)
         const mBeats = getActiveMeasureBeats();
-        if (mBeats && mBeats <= 4) {
-            return mBeats;
+        if (mBeats) {
+            const mPerRow = clamp(state.measuresPerRow || 4, 1, 8);
+            return mBeats * mPerRow;
         }
         return 4;
     }
@@ -241,25 +242,26 @@
         return beat;
     }
 
-    // Convierte una duración en matras ligadas a figuras musicales tradicionales (con puntillos)
+    // Convierte una duración en matras ligadas a figuras musicales tradicionales (con puntillos y blancas en 2/2)
     function durationToTraditionalFigures(unitBeams, dur) {
-        if (dur <= 1) return [{ beams: unitBeams, dots: 0, offset: 0 }];
-        if (dur === 2) return [{ beams: Math.max(0, unitBeams - 1), dots: 0, offset: 0 }];
-        if (dur === 3) return [{ beams: Math.max(0, unitBeams - 1), dots: 1, offset: 0 }];
-        if (dur === 4) return [{ beams: Math.max(0, unitBeams - 2), dots: 0, offset: 0 }];
+        const mk = (b, dots, offset, tiedFromPrev = false) => ({
+            beams: Math.max(0, b),
+            hollow: b < 0,
+            dots,
+            offset,
+            ...(tiedFromPrev ? { tiedFromPrev: true } : {})
+        });
+        if (dur <= 1) return [mk(unitBeams, 0, 0)];
+        if (dur === 2) return [mk(unitBeams - 1, 0, 0)];
+        if (dur === 3) return [mk(unitBeams - 1, 1, 0)];
+        if (dur === 4) return [mk(unitBeams - 2, 0, 0)];
         if (dur === 5) {
-            return [
-                { beams: Math.max(0, unitBeams - 2), dots: 0, offset: 0 },
-                { beams: unitBeams, dots: 0, offset: 4, tiedFromPrev: true }
-            ];
+            return [mk(unitBeams - 2, 0, 0), mk(unitBeams, 0, 4, true)];
         }
-        if (dur === 6) return [{ beams: Math.max(0, unitBeams - 2), dots: 1, offset: 0 }];
-        if (dur === 7) return [{ beams: Math.max(0, unitBeams - 2), dots: 2, offset: 0 }];
-        if (dur === 8) return [{ beams: Math.max(0, unitBeams - 3), dots: 0, offset: 0 }];
-        return [
-            { beams: Math.max(0, unitBeams - 3), dots: 0, offset: 0 },
-            { beams: unitBeams, dots: 0, offset: 8, tiedFromPrev: true }
-        ];
+        if (dur === 6) return [mk(unitBeams - 2, 1, 0)];
+        if (dur === 7) return [mk(unitBeams - 2, 2, 0)];
+        if (dur === 8) return [mk(unitBeams - 3, 0, 0)];
+        return [mk(unitBeams - 3, 0, 0), mk(unitBeams, 0, 8, true)];
     }
 
     // =========================================================================
@@ -1260,6 +1262,7 @@
         beatsPerBar: 4,
         beatsPerMeasure: 4,
         numMeasures: 1,
+        measuresPerRow: 4,
         selectedMeter: '4/4',
         timeSigNum: 4,
         timeSigDen: 4,
@@ -1341,6 +1344,7 @@
     let preRestSnapshotA = null;
     let isScoreFullscreen = false;
     let fsToolsHidden = false;
+    let isCompare44_22 = false;
 
     // Estado de Rutina Activa (Playlist)
     let activeRoutine = null; // { name, items: string[], barsPerItem: number, currentIndex: number, barsInCurrent: number }
@@ -1465,6 +1469,7 @@
 
             if (parsed.beatsPerBar) state.beatsPerBar = clamp(parsed.beatsPerBar, 1, 64);
             if (parsed.numMeasures) state.numMeasures = clamp(parsed.numMeasures, 1, 16);
+            if (parsed.measuresPerRow) state.measuresPerRow = clamp(parsed.measuresPerRow, 1, 8);
             if (parsed.beatsPerMeasure) {
                 state.beatsPerMeasure = clamp(parsed.beatsPerMeasure, 1, 29);
             } else {
@@ -1703,6 +1708,11 @@
         measuresDisplay: $('measures-display'),
         measuresMinus: $('measures-minus'),
         measuresPlus: $('measures-plus'),
+        mprowDisplay: $('mprow-display'),
+        mprowMinus: $('mprow-minus'),
+        mprowPlus: $('mprow-plus'),
+        btnConvert4422: $('btn-convert-44-22'),
+        btnCompare4422: $('btn-compare-44-22'),
         trackBPolySection: $('track-b-poly-section'),
         selectTrackBMode: $('select-track-b-mode'),
         trackBBeatsRow: $('track-b-beats-row'),
@@ -2745,9 +2755,12 @@
     }
 
     // Dibuja silencios musicales en SVG vectorial (100% nítidos en Android, iOS, Windows y PDF sin depender de fuentes Unicode)
-    function drawVectorRest(id, cx, staffY, beams, dots, color) {
+    function drawVectorRest(id, cx, staffY, beams, dots, color, hollow = false) {
         let html = `<g id="${id}" style="pointer-events:none;">`;
-        if (beams === 0) {
+        if (hollow) {
+            // Silencio de blanca tradicional (barra horizontal apoyada sobre la línea)
+            html += `<rect x="${cx - 7.5}" y="${staffY - 6.5}" width="15" height="6.5" rx="1" fill="${color}" />`;
+        } else if (beams === 0) {
             // Silencio de negra tradicional (rayo curvo)
             html += `<path d="M ${cx - 3} ${staffY - 14} L ${cx + 4} ${staffY - 5} L ${cx - 3} ${staffY + 2} C ${cx + 4} ${staffY + 5}, ${cx + 4} ${staffY + 12}, ${cx - 2} ${staffY + 14}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />`;
         } else {
@@ -2797,10 +2810,10 @@
             html += `<line x1="${x + bw - 2}" y1="${yOffset + 12}" x2="${x + bw - 2}" y2="${yOffset + 152}" stroke="#10b981" stroke-width="3" />`;
         }
 
-        // Número de tiempo (y número de compás "Comp. N" al inicio de cada compás completo en Particiones o Multi-Compás)
-        const activeMeasureBeats = getActiveMeasureBeats();
-        const displayBeatNum = activeMeasureBeats
-            ? (bIdx % activeMeasureBeats) + 1
+        // Número de tiempo (y número de compás "Comp. N" al inicio de cada compás completo en Particiones, Multi-Compás o Comparador 2/2)
+        const trackMeasureBeats = (isCompare44_22 && trackKey === 'B') ? 2 : getActiveMeasureBeats();
+        const displayBeatNum = trackMeasureBeats
+            ? (bIdx % trackMeasureBeats) + 1
             : bIdx + 1;
         const isMeasureStart = displayBeatNum === 1;
         const labelColor = isSelected ? selectedStroke : (isMeasureStart ? '#f59e0b' : palette.mutedText);
@@ -2808,10 +2821,13 @@
             ? (isTrackB ? 'rgba(16, 185, 129, 0.18)' : 'rgba(59, 130, 246, 0.18)')
             : (state.isDarkMode ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.06)');
 
-        if (activeMeasureBeats && isMeasureStart && trackKey === 'A') {
-            const measureNum = Math.floor(bIdx / activeMeasureBeats) + 1;
-            html += `<rect x="${x + 7}" y="${yOffset + 11}" width="54" height="17" rx="4" fill="rgba(245, 158, 11, 0.18)" stroke="rgba(245, 158, 11, 0.55)" stroke-width="1" />`;
-            html += `<text x="${x + 34}" y="${yOffset + 23}" text-anchor="middle" font-size="9.5" font-weight="900" fill="#d97706">Comp. ${measureNum}</text>`;
+        if (trackMeasureBeats && isMeasureStart && (trackKey === 'A' || (isCompare44_22 && trackKey === 'B'))) {
+            const measureNum = Math.floor(bIdx / trackMeasureBeats) + 1;
+            const fillCol = trackKey === 'B' ? 'rgba(16, 185, 129, 0.18)' : 'rgba(245, 158, 11, 0.18)';
+            const strCol = trackKey === 'B' ? 'rgba(16, 185, 129, 0.55)' : 'rgba(245, 158, 11, 0.55)';
+            const txtCol = trackKey === 'B' ? '#059669' : '#d97706';
+            html += `<rect x="${x + 7}" y="${yOffset + 11}" width="54" height="17" rx="4" fill="${fillCol}" stroke="${strCol}" stroke-width="1" />`;
+            html += `<text x="${x + 34}" y="${yOffset + 23}" text-anchor="middle" font-size="9.5" font-weight="900" fill="${txtCol}">Comp. ${measureNum}</text>`;
         } else {
             html += `<rect x="${x + 7}" y="${yOffset + 12}" width="22" height="16" rx="4" fill="${badgeBg}" />`;
             html += `<text x="${x + 18}" y="${yOffset + 23.5}" text-anchor="middle" font-size="10" font-weight="800" fill="${labelColor}">${displayBeatNum}</text>`;
@@ -2829,11 +2845,19 @@
         const slotCoords = [];
         let gIdx = 0;
 
+        const isHalfBeatTrack =
+            (trackKey === 'B' && isCompare44_22) ||
+            (trackKey === 'A' && state.timeSigDen === 2 && !state.partitionMode) ||
+            (trackKey === 'B' && state.trackBMode === 'sync' && state.timeSigDen === 2 && !state.partitionMode);
+
         for (let b = 0; b < beat.base; b++) {
             const subCount = beat.subDivs[b];
             const groupStartG = gIdx;
             const effDiv = beat.base * subCount;
-            const unitBeams = effDiv <= 1 ? 0 : effDiv <= 3 ? 1 : effDiv <= 7 ? 2 : 3;
+            // En compás de blanca (2/2, 3/2, 4/2): 1 nota = blanca (-1), 2 = negras (0), 4 = corcheas (1), 8 = semicorcheas (2)
+            const unitBeams = isHalfBeatTrack
+                ? (effDiv <= 1 ? -1 : effDiv <= 3 ? 0 : effDiv <= 7 ? 1 : 2)
+                : (effDiv <= 1 ? 0 : effDiv <= 3 ? 1 : effDiv <= 7 ? 2 : 3);
 
             for (let s = 0; s < subCount; s++) {
                 // La primera nota de cada tiempo (incluso si es 1 sola figura) se alinea siempre en el ataque inicial (x + innerPad)
@@ -2897,7 +2921,8 @@
                         cx: targetSlot.cx,
                         gIdx: targetSlot.gIdx,
                         beams: rf.beams,
-                        dots: rf.dots
+                        dots: rf.dots,
+                        hollow: !!rf.hollow
                     });
                 });
                 sIdx += rDur;
@@ -2925,6 +2950,7 @@
                         state: 1,
                         beams: tf.beams,
                         dots: tf.dots,
+                        hollow: !!tf.hollow,
                         tiedFromPrev: true,
                         prevCx: fIdx === 0 ? crossPrevX : slot.cx,
                         isMainAttack: false
@@ -2973,6 +2999,7 @@
                     state: fIdx === 0 ? slot.state : 1,
                     beams: fig.beams,
                     dots: fig.dots,
+                    hollow: !!fig.hollow,
                     tiedFromPrev: !!fig.tiedFromPrev,
                     prevCx: fIdx > 0 ? slot.cx : null,
                     isMainAttack: fIdx === 0
@@ -3050,7 +3077,7 @@
         visualEvents.forEach((ev) => {
             const { cx, gIdx: noteG } = ev;
             if (ev.type === 'rest') {
-                html += drawVectorRest(`svg-note-${trackKey}-${bIdx}-${noteG}`, cx, staffY, ev.beams, ev.dots, palette.mutedText);
+                html += drawVectorRest(`svg-note-${trackKey}-${bIdx}-${noteG}`, cx, staffY, ev.beams, ev.dots, palette.mutedText, !!ev.hollow);
                 return;
             }
 
@@ -3144,9 +3171,11 @@
         };
 
         const beatsPerRow = getBeatsPerRow();
-        const SVG_W = 1000;
         const PAD_LEFT = 66;
         const PAD_RIGHT = 40;
+        const activeLenForWidth = state.tracks.A.length;
+        const maxSlotsInRow = Math.min(activeLenForWidth, beatsPerRow);
+        const SVG_W = Math.max(1000, PAD_LEFT + PAD_RIGHT + maxSlotsInRow * 92);
         const USABLE_W = SVG_W - PAD_LEFT - PAD_RIGHT;
         const ROW_H = 166;
         const sigX = 36;
@@ -3178,12 +3207,16 @@
 
             const pInfo = getPolymeterSyncInfo();
             const polyBpm = getPolyrhythmBpmInfo();
-            const aHeaderText = isPolymeter
-                ? `PISTA A · ♩ = ${state.currentBPM} BPM`
-                : `PISTA A · ♩ = ${polyBpm.bpmA} BPM`;
-            const bHeaderText = isPolymeter
-                ? `PISTA B · ♩ = ${state.currentBPM} BPM · POLIMETRÍA (${pInfo.barsA} comp. A = ${pInfo.barsB} comp. B · T1 cada ${pInfo.lcmBeats} pulsos)`
-                : `PISTA B · ♩ = ${polyBpm.bpmBStr} BPM · POLIRRITMIA ${polyBpm.b}:${polyBpm.a}`;
+            const aHeaderText = isCompare44_22
+                ? `PISTA A · 4/4 (♩ = ${polyBpm.bpmA} BPM)`
+                : isPolymeter
+                    ? `PISTA A · ♩ = ${state.currentBPM} BPM`
+                    : `PISTA A · ♩ = ${polyBpm.bpmA} BPM`;
+            const bHeaderText = isCompare44_22
+                ? `PISTA B · 2/2 COMPÁS PARTIDO (𝅗𝅥 = ${polyBpm.bpmBStr} BPM · MISMO SONIDO REAL)`
+                : isPolymeter
+                    ? `PISTA B · ♩ = ${state.currentBPM} BPM · POLIMETRÍA (${pInfo.barsA} comp. A = ${pInfo.barsB} comp. B · T1 cada ${pInfo.lcmBeats} pulsos)`
+                    : `PISTA B · ♩ = ${polyBpm.bpmBStr} BPM · POLIRRITMIA ${polyBpm.b}:${polyBpm.a}`;
 
             html += `<line x1="12" y1="22" x2="12" y2="${totalHeight - 22}" stroke="#64748b" stroke-width="3" stroke-linecap="round" />`;
             html += `<text x="20" y="15" font-size="10" font-weight="800" fill="#3b82f6">${aHeaderText}</text>`;
@@ -3193,7 +3226,11 @@
             html += `<line x1="16" y1="${ROW_H + 18 + 94}" x2="${barEndXB}" y2="${ROW_H + 18 + 94}" stroke="${palette.staffColor}" stroke-width="2" />`;
 
             html += drawTimeSignature(sigX, 10 + 94, sigNumA, sigDenA, palette.noteColor, true);
-            html += drawTimeSignature(sigX, ROW_H + 18 + 94, sigNumB, sigDenB, '#10b981', !isPolymeter ? false : true, !isPolymeter ? `${polyBpm.b}:${polyBpm.a}` : null);
+            if (isCompare44_22) {
+                html += drawTimeSignature(sigX, ROW_H + 18 + 94, 2, 2, '#10b981', true, null);
+            } else {
+                html += drawTimeSignature(sigX, ROW_H + 18 + 94, sigNumB, sigDenB, '#10b981', !isPolymeter ? false : true, !isPolymeter ? `${polyBpm.b}:${polyBpm.a}` : null);
+            }
 
             state.tracks.A.forEach((beat, bIdx) => {
                 const bx = PAD_LEFT + bIdx * bwA;
@@ -3238,11 +3275,16 @@
                 const barEndX = contentRight + (r === totalRows - 1 ? 24 : 8);
 
                 const unitMeta = getCurrentBeatUnitMeta();
-                const bDualLabel = state.partitionMode
-                    ? `PISTA B · UNIDAD DE TIEMPO: ${unitMeta.name.toUpperCase()}`
-                    : 'PISTA B';
+                const aDualLabel = isCompare44_22
+                    ? `PISTA A · 4/4 (♩ = ${state.currentBPM} BPM · 1 compás = 4 negras)`
+                    : 'PISTA A';
+                const bDualLabel = isCompare44_22
+                    ? `PISTA B · 2/2 COMPÁS PARTIDO (𝅗𝅥 = ${state.currentBPM} BPM · 2 compases = 2+2 blancas)`
+                    : state.partitionMode
+                        ? `PISTA B · UNIDAD DE TIEMPO: ${unitMeta.name.toUpperCase()}`
+                        : 'PISTA B';
                 html += `<line x1="12" y1="${rowY + 18}" x2="12" y2="${rowY + DUAL_H - 22}" stroke="#64748b" stroke-width="3" stroke-linecap="round" />`;
-                html += `<text x="20" y="${rowY + 13}" font-size="9" font-weight="800" fill="#3b82f6">PISTA A</text>`;
+                html += `<text x="20" y="${rowY + 13}" font-size="9" font-weight="800" fill="#3b82f6">${aDualLabel}</text>`;
                 html += `<text x="20" y="${rowY + ROW_H + 19}" font-size="9" font-weight="800" fill="#10b981">${bDualLabel}</text>`;
 
                 html += `<line x1="${r === 0 ? 16 : PAD_LEFT}" y1="${rowY + 10 + 94}" x2="${barEndX}" y2="${rowY + 10 + 94}" stroke="${palette.staffColor}" stroke-width="2" />`;
@@ -3255,6 +3297,9 @@
                         html += `<rect x="${sigX + 2.5}" y="${rowY + 10 + 80}" width="4.5" height="28" rx="1" fill="${palette.noteColor}" />`;
                         html += `<rect x="${sigX - 7}" y="${rowY + ROW_H + 16 + 80}" width="4.5" height="28" rx="1" fill="#10b981" />`;
                         html += `<rect x="${sigX + 2.5}" y="${rowY + ROW_H + 16 + 80}" width="4.5" height="28" rx="1" fill="#10b981" />`;
+                    } else if (isCompare44_22) {
+                        html += drawTimeSignature(sigX, rowY + 10 + 94, 4, 4, palette.noteColor, true);
+                        html += drawTimeSignature(sigX, rowY + ROW_H + 16 + 94, 2, 2, '#10b981', true);
                     } else {
                         html += drawTimeSignature(sigX, rowY + 10 + 94, sigNumA, sigDenA, palette.noteColor, true);
                         html += drawTimeSignature(sigX, rowY + ROW_H + 16 + 94, sigNumB, sigDenB, '#10b981', true);
@@ -3264,8 +3309,13 @@
                 for (let bIdx = startB; bIdx < endB; bIdx++) {
                     const bx = PAD_LEFT + (bIdx - startB) * bw;
                     if (bIdx > startB) {
-                        const isSolidBarline = activeMeasureBeats && (bIdx % activeMeasureBeats === 0);
-                        if (isSolidBarline) {
+                        const isSolidBarlineA = activeMeasureBeats && (bIdx % activeMeasureBeats === 0);
+                        const isSolidBarlineB = isCompare44_22 ? (bIdx % 2 === 0) : isSolidBarlineA;
+                        if (isCompare44_22 && isSolidBarlineB && !isSolidBarlineA) {
+                            // Pista A sigue dentro del mismo compás de 4/4 (punteada), Pista B inicia nuevo compás de 2/2 (barra sólida)
+                            html += `<line x1="${bx}" y1="${rowY + 20}" x2="${bx}" y2="${rowY + ROW_H + 8}" stroke="${palette.staffColor}" stroke-width="1" stroke-dasharray="4 4" />`;
+                            html += `<line x1="${bx}" y1="${rowY + ROW_H + 24}" x2="${bx}" y2="${rowY + DUAL_H - 18}" stroke="#10b981" stroke-width="2.4" />`;
+                        } else if (isSolidBarlineA) {
                             html += `<line x1="${bx}" y1="${rowY + 20}" x2="${bx}" y2="${rowY + DUAL_H - 18}" stroke="${palette.noteColor}" stroke-width="2.2" />`;
                         } else {
                             html += `<line x1="${bx}" y1="${rowY + 20}" x2="${bx}" y2="${rowY + DUAL_H - 18}" stroke="${palette.staffColor}" stroke-width="1" stroke-dasharray="4 4" />`;
@@ -3803,6 +3853,7 @@
         if (dom.toggleAbbrSig) dom.toggleAbbrSig.checked = state.abbrTimeSig;
         dom.beatsDisplay.textContent = state.numMeasures > 1 ? state.beatsPerMeasure : state.beatsPerBar;
         if (dom.measuresDisplay) dom.measuresDisplay.textContent = state.numMeasures || 1;
+        if (dom.mprowDisplay) dom.mprowDisplay.textContent = state.measuresPerRow || 4;
         dom.beatsBDisplay.textContent = state.trackBBeats;
         if (dom.selectTrackBMode) {
             dom.selectTrackBMode.value = state.trackBAutoMode ? 'auto' : state.trackBMode;
@@ -3944,6 +3995,7 @@
     function applyLessonSilent(lessonId) {
         const lesson = TRAINING_CURRICULUM.find((l) => l.id === lessonId);
         if (!lesson) return;
+        isCompare44_22 = false;
         state.beatsPerBar = lesson.beatsPerBar;
         state.beatsPerMeasure = lesson.beatsPerBar;
         state.numMeasures = 1;
@@ -5870,6 +5922,223 @@
         if (dom.evalModal) dom.evalModal.classList.remove('open');
     }
 
+    function mergeBeats44To22(beatsArr) {
+        const out = [];
+        for (let i = 0; i < beatsArr.length; i += 2) {
+            const b1 = beatsArr[i] || createBeat(1);
+            const b2 = beatsArr[i + 1] || createBeat(1);
+            const s1 = b1.states.length;
+            const s2 = b2.states.length;
+            if (b1.base === 1 && b2.base === 1 && s1 === s2 && s1 + s2 <= 9) {
+                out.push(createSimpleBeat(s1 + s2, [...b1.states, ...b2.states]));
+            } else {
+                const sub1 = clamp(s1, 1, 9);
+                const sub2 = clamp(s2, 1, 9);
+                out.push(createBeat(2, [sub1, sub2], [...b1.states.slice(0, sub1), ...b2.states.slice(0, sub2)]));
+            }
+        }
+        return out;
+    }
+
+    function splitBeats22To44(beatsArr) {
+        const out = [];
+        beatsArr.forEach((b) => {
+            if (b.base === 2) {
+                const n1 = b.subDivs[0] || 1;
+                const n2 = b.subDivs[1] || 1;
+                out.push(createSimpleBeat(n1, b.states.slice(0, n1)));
+                out.push(createSimpleBeat(n2, b.states.slice(n1, n1 + n2)));
+            } else if (b.states.length === 1) {
+                const st0 = b.states[0];
+                out.push(createSimpleBeat(1, [st0]));
+                out.push(createSimpleBeat(1, [st0 === 0 ? 0 : 3]));
+            } else if (b.states.length % 2 === 0) {
+                const half = b.states.length / 2;
+                out.push(createSimpleBeat(half, b.states.slice(0, half)));
+                out.push(createSimpleBeat(half, b.states.slice(half)));
+            } else {
+                const h1 = Math.ceil(b.states.length / 2);
+                const h2 = Math.max(1, b.states.length - h1);
+                out.push(createSimpleBeat(h1, b.states.slice(0, h1)));
+                out.push(createSimpleBeat(h2, b.states.slice(h1)));
+            }
+        });
+        return out;
+    }
+
+    function buildDefaultLatinClave44() {
+        // Clave de Son 3-2 en 2 compases de 4/4 (8 tiempos en corcheas)
+        return [
+            createSimpleBeat(2, [2, 0]),
+            createSimpleBeat(2, [0, 2]),
+            createSimpleBeat(2, [0, 0]),
+            createSimpleBeat(2, [2, 0]),
+            createSimpleBeat(2, [0, 0]),
+            createSimpleBeat(2, [2, 0]),
+            createSimpleBeat(2, [2, 0]),
+            createSimpleBeat(2, [0, 0])
+        ];
+    }
+
+    function convertMeter44And22() {
+        isCompare44_22 = false;
+        state.partitionMode = false;
+        state.partitionMeterBeats = null;
+        state.kriyaLabels = null;
+        const mBeats = state.numMeasures > 1 ? state.beatsPerMeasure : state.beatsPerBar;
+        const nMeas = state.numMeasures || 1;
+
+        if (mBeats === 4) {
+            // 1 compás de 4/4 (4 negras) = 2 compases de 2/2 (2 + 2 blancas) al MISMO pulso (♩ = 𝅗𝅥)
+            // Las figuras pasan al DOBLE de su valor escrito: negra -> blanca, corcheas -> negras, semicorcheas -> corcheas
+            const nextMeasures = Math.min(16, nMeas * 2);
+            state.selectedMeter = '2/2';
+            state.timeSigNum = 2;
+            state.timeSigDen = 2;
+            state.abbrTimeSig = true;
+            state.beatsPerMeasure = 2;
+            state.numMeasures = nextMeasures;
+            state.beatsPerBar = state.tracks.A.length;
+            state.selectedBeatIndex = 0;
+            dynamicLesson = {
+                id: '__random__',
+                levelLabel: 'Equivalencia Real 4/4 ↔ 2/2',
+                title: `Convertido a 2/2 Compás Partido (${nextMeasures} compases · 𝅗𝅥 = ${state.currentBPM} BPM)`,
+                source: `1 compás de 4/4 (4 negras) = 2 compases de 2/2 (2 + 2 blancas) · Figuras al doble`,
+                desc: 'Cada negra de 4/4 pasa a blanca (𝅗𝅥), cada par de corcheas pasa a negras (♩ ♩) y las semicorcheas pasan a corcheas (♫♫) manteniendo exactamente el mismo pulso.',
+                method: 'Pulsa nuevamente «⇄ Convertir 4/4 ↔ 2/2» para volver a 4/4 (figuras a la mitad).'
+            };
+            state.activeLessonId = '__random__';
+        } else if (mBeats === 2) {
+            // 2 compases de 2/2 (4 blancas) = 1 compás de 4/4 (4 negras) al MISMO pulso (𝅗𝅥 = ♩)
+            // Si había un número impar de compases de 2/2 (ej. 1 compás = 2 blancas), se repite el último compás para completar el compás de 4/4
+            if (nMeas % 2 === 1) {
+                const tailA = state.tracks.A.slice(-2).map(cloneBeat);
+                state.tracks.A.push(...tailA);
+                if (state.trackBMode === 'sync') {
+                    const tailB = state.tracks.B.slice(-2).map(cloneBeat);
+                    state.tracks.B.push(...tailB);
+                }
+            }
+            const nextMeasures = Math.max(1, Math.ceil(nMeas / 2));
+            state.selectedMeter = '4/4';
+            state.timeSigNum = 4;
+            state.timeSigDen = 4;
+            state.beatsPerMeasure = 4;
+            state.numMeasures = nextMeasures;
+            state.beatsPerBar = state.tracks.A.length;
+            state.selectedBeatIndex = 0;
+            dynamicLesson = {
+                id: '__random__',
+                levelLabel: 'Equivalencia Real 4/4 ↔ 2/2',
+                title: `Convertido a 4/4 (${nextMeasures} compás${nextMeasures > 1 ? 'es' : ''} · ♩ = ${state.currentBPM} BPM)`,
+                source: `2 compases de 2/2 (2 + 2 blancas) = 1 compás de 4/4 (4 negras) · Figuras a la mitad`,
+                desc: 'Cada blanca (𝅗𝅥) de 2/2 pasa a negra (♩), las negras pasan a corcheas (♫) y las corcheas pasan a semicorcheas (♬♬) manteniendo exactamente el mismo pulso.',
+                method: 'Pulsa «⇄ Convertir 4/4 ↔ 2/2» para volver a escribirlo en 2/2 (¢).'
+            };
+            state.activeLessonId = '__random__';
+        } else {
+            // Si estaba en otro compás, carga ejemplo musical en 4/4 (negra, 2 corcheas, 4 semicorcheas, negra) listo para convertir
+            state.tracks.A = [
+                createSimpleBeat(1, [2]),
+                createSimpleBeat(2, [1, 1]),
+                createSimpleBeat(4, [2, 1, 1, 1]),
+                createSimpleBeat(1, [1])
+            ];
+            state.selectedMeter = '4/4';
+            state.timeSigNum = 4;
+            state.timeSigDen = 4;
+            state.beatsPerMeasure = 4;
+            state.numMeasures = 1;
+            state.beatsPerBar = 4;
+            state.currentBPM = 84;
+            state.selectedBeatIndex = 0;
+            dynamicLesson = {
+                id: '__random__',
+                levelLabel: 'Equivalencia Real 4/4 ↔ 2/2',
+                title: 'Ejemplo cargado en 4/4 (♩ · ♫ · ♬♬ · ♩)',
+                source: 'Pulsa «⇄ Convertir 4/4 ↔ 2/2» para verlo en 2 compases de 2/2 (𝅗𝅥 · ♩♩ | ♫♫ · 𝅗𝅥)',
+                desc: 'Se cargó 1 compás de 4/4 con negras, corcheas y semicorcheas para observar la duplicación exacta de figuras al pasar a 2/2.',
+                method: 'Alterna entre 4/4 y 2/2 o pulsa «👁 Comparar 4/4 y 2/2» para ver ambos pentagramas a la vez.'
+            };
+            state.activeLessonId = '__random__';
+        }
+
+        ensureTrackLengths();
+        if (currentBeatA >= state.beatsPerBar) currentBeatA = currentBeatA % state.beatsPerBar;
+        if (currentBeatB >= state.tracks.B.length) currentBeatB = currentBeatB % Math.max(1, state.tracks.B.length);
+        cachedSolkattuA = computeBarSolkattu(state.tracks.A);
+        cachedSolkattuB = computeBarSolkattu(state.tracks.B);
+        syncAllUI();
+        saveState();
+    }
+
+    function compareMeter44And22() {
+        state.partitionMode = false;
+        state.partitionMeterBeats = null;
+        state.kriyaLabels = null;
+
+        const mBeats = state.numMeasures > 1 ? state.beatsPerMeasure : state.beatsPerBar;
+        let beatsSrc = null;
+        let nMeas44 = 1;
+
+        if (mBeats === 4) {
+            beatsSrc = state.tracks.A.map((b) => cloneBeat(b));
+            nMeas44 = state.numMeasures || 1;
+        } else if (mBeats === 2) {
+            beatsSrc = state.tracks.A.map((b) => cloneBeat(b));
+            if (beatsSrc.length % 4 !== 0) {
+                const tail = beatsSrc.slice(-2).map(cloneBeat);
+                beatsSrc.push(...tail);
+            }
+            nMeas44 = Math.max(1, Math.round(beatsSrc.length / 4));
+        } else {
+            beatsSrc = [
+                createSimpleBeat(1, [2]),
+                createSimpleBeat(2, [1, 1]),
+                createSimpleBeat(4, [2, 1, 1, 1]),
+                createSimpleBeat(1, [1])
+            ];
+            nMeas44 = 1;
+        }
+
+        isCompare44_22 = true;
+        state.selectedMeter = '4/4';
+        state.timeSigNum = 4;
+        state.timeSigDen = 4;
+        state.abbrTimeSig = true;
+        state.beatsPerMeasure = 4;
+        state.numMeasures = nMeas44;
+        state.beatsPerBar = beatsSrc.length;
+        state.trackBEnabled = true;
+        state.trackBAutoMode = false;
+        state.trackBMode = 'sync';
+        state.trackBBeats = beatsSrc.length;
+        state.dualView = true;
+        state.activeTrack = 'A';
+        state.selectedBeatIndex = 0;
+        state.tracks.A = beatsSrc.map((b) => cloneBeat(b));
+        state.tracks.B = beatsSrc.map((b) => cloneBeat(b));
+
+        dynamicLesson = {
+            id: '__random__',
+            levelLabel: 'Comparador Real 4/4 vs 2/2',
+            title: `${nMeas44} compás${nMeas44 > 1 ? 'es' : ''} de 4/4 (♩ = ${state.currentBPM}) = ${nMeas44 * 2} compases de 2/2 (𝅗𝅥 = ${state.currentBPM})`,
+            source: 'Pista A (4/4): ♩ / ♫ / ♬♬  ≡  Pista B (2/2 ¢): 𝅗𝅥 / ♩♩ / ♫♫ (figuras al doble)',
+            desc: 'Cada compás de 4/4 (4 tiempos de negra) equivale exactamente a 2 compases de 2/2 (2 + 2 tiempos de blanca), con todas las figuras escritas al doble de su valor.',
+            method: 'Reproduce ambas pistas sincronizadas para verificar que el sonido es 100 % idéntico mientras comparas la escritura en 4/4 (arriba) y 2/2 (abajo).'
+        };
+        state.activeLessonId = '__random__';
+
+        ensureTrackLengths();
+        if (currentBeatA >= state.beatsPerBar) currentBeatA = currentBeatA % state.beatsPerBar;
+        currentBeatB = currentBeatA % Math.max(1, state.tracks.B.length);
+        cachedSolkattuA = computeBarSolkattu(state.tracks.A);
+        cachedSolkattuB = computeBarSolkattu(state.tracks.B);
+        syncAllUI();
+        saveState();
+    }
+
     function setNumMeasures(targetCount) {
         const mBeats = Math.max(1, state.beatsPerMeasure || state.beatsPerBar || 4);
         const maxMeasures = Math.max(1, Math.min(16, Math.floor(64 / mBeats)));
@@ -6000,6 +6269,7 @@
             if (!confirm('¿Reiniciar el metrónomo a la configuración inicial (4/4 a 60 BPM)?')) return;
             if (isPlaying) stopMetronome();
             activeRoutine = null;
+            isCompare44_22 = false;
             state.beatsPerBar = 4;
             state.beatsPerMeasure = 4;
             state.numMeasures = 1;
@@ -6296,6 +6566,7 @@
 
         // Beats & Polyrhythm
         dom.selectMeter.addEventListener('change', (e) => {
+            isCompare44_22 = false;
             const key = e.target.value;
             const preset = METER_PRESETS[key];
             if (!preset) {
@@ -6404,10 +6675,30 @@
             saveState();
         });
         if (dom.measuresMinus) {
-            dom.measuresMinus.addEventListener('click', () => setNumMeasures((state.numMeasures || 1) - 1));
+            dom.measuresMinus.addEventListener('click', () => { isCompare44_22 = false; setNumMeasures((state.numMeasures || 1) - 1); });
         }
         if (dom.measuresPlus) {
-            dom.measuresPlus.addEventListener('click', () => setNumMeasures((state.numMeasures || 1) + 1));
+            dom.measuresPlus.addEventListener('click', () => { isCompare44_22 = false; setNumMeasures((state.numMeasures || 1) + 1); });
+        }
+        if (dom.mprowMinus) {
+            dom.mprowMinus.addEventListener('click', () => {
+                state.measuresPerRow = clamp((state.measuresPerRow || 4) - 1, 1, 8);
+                syncAllUI();
+                saveState();
+            });
+        }
+        if (dom.mprowPlus) {
+            dom.mprowPlus.addEventListener('click', () => {
+                state.measuresPerRow = clamp((state.measuresPerRow || 4) + 1, 1, 8);
+                syncAllUI();
+                saveState();
+            });
+        }
+        if (dom.btnConvert4422) {
+            dom.btnConvert4422.addEventListener('click', convertMeter44And22);
+        }
+        if (dom.btnCompare4422) {
+            dom.btnCompare4422.addEventListener('click', compareMeter44And22);
         }
         dom.selectTrackBMode.addEventListener('change', (e) => {
             const val = e.target.value;

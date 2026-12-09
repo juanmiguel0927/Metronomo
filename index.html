@@ -317,6 +317,25 @@
                             <button type="button" id="measures-plus" class="square-btn" aria-label="Agregar compás">+</button>
                         </div>
                     </div>
+                    <div class="inline-control">
+                        <span class="control-label">Compases por Fila</span>
+                        <div class="counter-group">
+                            <button type="button" id="mprow-minus" class="square-btn" aria-label="Menos compases por fila">−</button>
+                            <span id="mprow-display" class="counter-val">4</span>
+                            <button type="button" id="mprow-plus" class="square-btn" aria-label="Más compases por fila">+</button>
+                        </div>
+                    </div>
+
+                    <!-- CONVERSOR Y COMPARADOR LATINO 4/4 ↔ 2/2 (COMPÁS PARTIDO) -->
+                    <div class="sub-config" style="flex-direction:column; align-items:stretch; gap:6px;">
+                        <div style="font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:var(--accent-blue);">
+                            Equivalencia Latina 4/4 ↔ 2/2 (Compás Partido)
+                        </div>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <button type="button" id="btn-convert-44-22" class="btn-primary" style="flex:1; padding:6px 8px; font-size:10.5px;" title="Convierte el ritmo actual entre 4/4 y 2/2 (Alla Breve) manteniendo el mismo sonido real">⇄ Convertir 4/4 ↔ 2/2</button>
+                            <button type="button" id="btn-compare-44-22" class="mini-btn" style="flex:1; padding:6px 8px; border-color:var(--accent-emerald); color:var(--accent-emerald);" title="Muestra el mismo ritmo en 4/4 (Pista A) y en 2/2 Compás Partido (Pista B) simultáneamente">👁 Comparar 4/4 y 2/2</button>
+                        </div>
+                    </div>
 
                     <div id="track-b-poly-section" class="stack hidden" style="gap:8px; padding-top:6px; border-top:1px solid var(--border-color);">
                         <div class="inline-control">
