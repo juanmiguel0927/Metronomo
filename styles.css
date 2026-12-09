@@ -705,7 +705,7 @@ button {
 }
 
 #notation-svg {
-    min-width: 100%;
+    min-width: 0;
     height: auto;
     display: block;
 }
@@ -2648,6 +2648,198 @@ body.dark-mode .gamif-rank { color: #93c5fd; }
 .eval-pill.mid  { background: rgba(245, 158, 11, 0.18); color: #d97706; }
 .eval-pill.high { background: rgba(16, 185, 129, 0.18); color: #059669; }
 .eval-pill.none { background: var(--bg-muted); color: var(--text-muted); }
+
+/* Laboratorio de Groove y Clave (16 posiciones bajo la partitura) */
+.groove-dock {
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.92));
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    color: #f8fafc;
+}
+
+.groove-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.groove-title {
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #93c5fd;
+}
+
+.groove-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+}
+
+.groove-bars-wrap {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+@media (max-width: 767px) {
+    .groove-bars-wrap {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+}
+
+.groove-bar-group {
+    background: rgba(2, 6, 23, 0.55);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 7px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.groove-bar-lbl {
+    font-size: 9.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 2px;
+}
+
+.groove-cells {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+}
+
+.groove-cell-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+}
+
+.groove-map-sym {
+    font-size: 13px;
+    font-weight: 900;
+    line-height: 1;
+    height: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.groove-map-sym.is-strong { color: #34d399; font-size: 15px; }
+.groove-map-sym.is-short  { color: #64748b; }
+.groove-map-sym.is-weak   { color: #f87171; }
+
+.groove-cell-btn {
+    width: 100%;
+    height: 36px;
+    border-radius: 6px;
+    border: 1.5px solid #475569;
+    background-color: #0f172a;
+    color: #64748b;
+    font-weight: 900;
+    font-size: 15px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: all 0.12s ease;
+    position: relative;
+}
+.groove-cell-btn:hover { border-color: #60a5fa; }
+.groove-cell-btn.is-tetic { background-color: #162033; }
+.groove-cell-btn.is-clave-hit { border-bottom: 3px solid #f59e0b; }
+.groove-cell-btn.is-on {
+    background-color: #2563eb;
+    border-color: #60a5fa;
+    color: #ffffff;
+}
+.groove-cell-btn.is-on.is-descanso {
+    background-color: #059669;
+    border-color: #34d399;
+}
+.groove-cell-btn.is-on.is-descanso.is-in-x {
+    background-color: #dc2626;
+    border-color: #fca5a5;
+}
+
+.groove-cell-tag {
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    height: 11px;
+    color: #94a3b8;
+}
+.groove-cell-tag.is-ant { color: #fcd34d; }
+.groove-cell-tag.is-bad { color: #fca5a5; }
+
+.groove-analysis {
+    font-size: 11px;
+    font-weight: 700;
+    color: #cbd5e1;
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid #334155;
+    border-radius: 7px;
+    padding: 7px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.groove-tools-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.groove-tool-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.groove-tool-lbl {
+    font-size: 9.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #94a3b8;
+    margin-right: 2px;
+}
+
+.groove-mini-btn {
+    font-size: 10px;
+    font-weight: 800;
+    color: #e2e8f0;
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-radius: 5px;
+    padding: 4px 7px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+.groove-mini-btn:hover { background: #334155; border-color: #60a5fa; color: #ffffff; }
 
 /* Print / Export PDF Clean Sheet Music */
 .print-only-header { display: none; }

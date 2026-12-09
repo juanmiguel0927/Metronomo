@@ -1345,6 +1345,9 @@
     let isScoreFullscreen = false;
     let fsToolsHidden = false;
     let isCompare44_22 = false;
+    let grooveSteps = [0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+    let grooveClaveDir = '2-3';
+    let grooveClaveB = false;
 
     // Estado de Rutina Activa (Playlist)
     let activeRoutine = null; // { name, items: string[], barsPerItem: number, currentIndex: number, barsInCurrent: number }
@@ -1661,7 +1664,14 @@
         btnQuickRests: $('btn-quick-rests'),
         btnQuickRestore: $('btn-quick-restore'),
         btnTogglePad: $('btn-toggle-pad'),
+        btnToggleGroove: $('btn-toggle-groove'),
         cardPrecision: $('card-precision'),
+        cardGroove: $('card-groove'),
+        btnGrooveClaveDir: $('btn-groove-clave-dir'),
+        btnGrooveClaveB: $('btn-groove-clave-b'),
+        btnCloseGroove: $('btn-close-groove'),
+        grooveGrid: $('groove-grid'),
+        grooveAnalysis: $('groove-analysis'),
         btnDualView: $('btn-dual-view'),
         btnCursorToggle: $('btn-cursor-toggle'),
         btnToggleTrackB: $('btn-toggle-track-b'),
@@ -1986,14 +1996,15 @@
         droneNodes.master.gain.setTargetAtTime(state.droneVol * 0.45, now, 0.05);
     }
 
-    function playSolkattuVoice(time, syllable, isAccent, isTrackB, isMuted, noteDurSec = 0.14) {
+    function playSolkattuVoice(time, syllable, isAccent, isTrackB, isMuted, noteDurSec = 0.14, isTied = false) {
         if (isMuted || !audioCtx || !sessionGain || !syllable || syllable === '—') return;
         const trackVol = isTrackB ? state.volB : state.volA;
         if (trackVol <= 0.01) return;
 
         const sylKey = syllable.charAt(0).toUpperCase() + syllable.slice(1).toLowerCase();
         const spec = SYLLABLE_FORMANTS[sylKey] || SYLLABLE_FORMANTS.Ta;
-        const dur = clamp(noteDurSec * 0.78, 0.068, spec.nasal ? 0.19 : 0.155);
+        const maxVoiceDur = isTied ? 1.85 : (spec.nasal ? 0.19 : 0.155);
+        const dur = clamp(noteDurSec * (isTied ? 0.86 : 0.78), 0.068, maxVoiceDur);
         const amp = (isAccent ? 0.80 : 0.48) * trackVol;
 
         // Micro-variación humana (±0.8%) para evitar monotonía robótica en sílabas consecutivas
@@ -2091,7 +2102,7 @@
         triggerNoiseTransient(voiceStart, spec.f2, 2.8, amp * 0.04, voiceDur * 0.6);
     }
 
-    function playTone(time, type, isTrackB = false, isSam = false, isMuted = false, syllable = '', noteDurSec = 0.14) {
+    function playTone(time, type, isTrackB = false, isSam = false, isMuted = false, syllable = '', noteDurSec = 0.14, isTied = false) {
         if (isMuted || !audioCtx || !sessionGain) return;
 
         let trackVol = type === 'pulse' ? state.volPulse : (isTrackB ? state.volB : state.volA);
@@ -2135,13 +2146,13 @@
 
         // Si el timbre de esta pista es "solkattu" solo reproduce voz formante
         if (timbre === 'solkattu') {
-            playSolkattuVoice(time, syllable || 'Ta', isAccent, isTrackB, isMuted, noteDurSec);
+            playSolkattuVoice(time, syllable || 'Ta', isAccent, isTrackB, isMuted, noteDurSec, isTied);
             return;
         }
 
         // Si el interruptor "Voz Solkattu" está activo, superpone la voz a la percusión
         if (state.solkattuVoiceOn && syllable) {
-            playSolkattuVoice(time, syllable, isAccent, isTrackB, isMuted, noteDurSec);
+            playSolkattuVoice(time, syllable, isAccent, isTrackB, isMuted, noteDurSec, isTied);
         }
 
         let pitchMult = 1.0;
@@ -2380,10 +2391,42 @@
                     if (scheduledHitTimes.length > 64) scheduledHitTimes.shift();
                 }
 
+                // Calcular duración real prolongada si le siguen ligaduras (state === 3) en este tiempo o en el siguiente
+                let totalNoteDur = subDur;
+                let isTiedNote = false;
+                if (noteState === 1 || noteState === 2) {
+                    let lookIdx = capturedIdx + 1;
+                    while (lookIdx < beat.states.length && beat.states[lookIdx] === 3) {
+                        totalNoteDur += subDur;
+                        isTiedNote = true;
+                        lookIdx++;
+                    }
+                    // Si la ligadura llega hasta el final del tiempo actual, continúa sumando tiempos siguientes ligados
+                    if (lookIdx === beat.states.length) {
+                        let nextB = (beatIdx + 1) % trackArr.length;
+                        let safety = 0;
+                        while (safety < trackArr.length) {
+                            const nb = trackArr[nextB];
+                            if (!nb || !nb.states || nb.states[0] !== 3) break;
+                            const nbSubDur = beatDuration / Math.max(1, nb.states.length);
+                            let k = 0;
+                            while (k < nb.states.length && nb.states[k] === 3) {
+                                totalNoteDur += nbSubDur;
+                                isTiedNote = true;
+                                k++;
+                            }
+                            if (k < nb.states.length) break;
+                            nextB = (nextB + 1) % trackArr.length;
+                            safety++;
+                        }
+                    }
+                }
+
+                // Las notas ligadas (3) y silencios (0) NUNCA disparan nuevo ataque sonoro ni objetivo del Pad
                 if (noteState === 2) {
-                    playTone(noteTime, 'accent', isTrackB, isSam && capturedIdx === 0, isMuted, syllable, subDur);
+                    playTone(noteTime, 'accent', isTrackB, isSam && capturedIdx === 0, isMuted, syllable, totalNoteDur, isTiedNote);
                 } else if (noteState === 1) {
-                    playTone(noteTime, 'normal', isTrackB, false, isMuted, syllable, subDur);
+                    playTone(noteTime, 'normal', isTrackB, false, isMuted, syllable, totalNoteDur, isTiedNote);
                 }
 
                 const showInDual = state.trackBEnabled && state.dualView;
@@ -3411,14 +3454,11 @@
         html += `<line id="svg-playhead-B" class="svg-playhead" style="stroke:#10b981;" x1="0" y1="0" x2="0" y2="0" />`;
 
         dom.notationSvg.setAttribute('viewBox', `0 0 ${SVG_W} ${totalHeight}`);
-        // Muestra siempre el sistema completo al 100% del ancho para lectura estable (solo amplía si el usuario pulsa 🔍+)
-        if (state.scoreZoom > 100) {
-            dom.notationSvg.style.width = `${state.scoreZoom}%`;
-            dom.notationSvg.style.minWidth = `${state.scoreZoom}%`;
-        } else {
-            dom.notationSvg.style.width = '100%';
-            dom.notationSvg.style.minWidth = '100%';
-        }
+        // Permite zoom real desde 50% (reducir) hasta 250% (ampliar), centrado si es < 100%
+        const z = clamp(state.scoreZoom || 100, 50, 250);
+        dom.notationSvg.style.width = `${z}%`;
+        dom.notationSvg.style.minWidth = `${z}%`;
+        dom.notationSvg.style.margin = z < 100 ? '0 auto' : '';
         dom.notationSvg.innerHTML = html;
     }
 
@@ -3505,6 +3545,9 @@
     function highlightSVGNote(trackKey, beatIdx, noteIdx, noteState, isTrackB, durMs, isLastBeatOfBar) {
         const coord = svgNoteCoords.get(`${trackKey}-${beatIdx}-${noteIdx}`);
         updatePlayheadAndVerticalScroll(trackKey, coord, isLastBeatOfBar);
+
+        // Las ligaduras de prolongación (3) y silencios (0) solo mueven el cursor, no re-iluminan un ataque nuevo
+        if (noteState === 3 || noteState === 0) return;
 
         const noteEl = document.getElementById(`svg-note-${trackKey}-${beatIdx}-${noteIdx}`);
         const konEl = document.getElementById(`svg-konnakol-${trackKey}-${beatIdx}-${noteIdx}`);
@@ -4603,6 +4646,27 @@
                     cards: [
                         { term: 'Ejercicios Infinitos sin Memorización', meaning: 'Genera patrones nuevos de cambios de subdivisión (Gati Bhedam), particiones, polirritmia, polipulsos, fraseo asimétrico (Jathi Bhedam) o modulación métrica (Nadai Bhedam).', use: 'Dedica 5 minutos al final de tu práctica a leer patrones nuevos a tempo lento.' },
                         { term: 'Silencios Aleatorios sobre cualquier ejercicio', meaning: 'Pulsa «🎲 Silencios» en el monitor (o tecla R) para convertir aleatoriamente notas del ejercicio actual en silencios reales y entrenar la lectura espontánea.', use: 'Pulsa «↩ Notas» para restaurar el patrón original cuando quieras.' }
+                    ]
+                }
+            ]
+        },
+        groove: {
+            title: 'Guía · Laboratorio de Groove y Clave (16 Pasos)',
+            subtitle: 'Sistema visual de 2 compases para analizar, crear y mejorar grooves sobre Clave 2-3 y 3-2.',
+            sections: [
+                {
+                    heading: '1. Matriz Binaria, Descansos y Anticipaciones',
+                    cards: [
+                        { term: 'Matriz de 16 Posiciones (2 compases)', meaning: 'Divide 2 compases en 16 casillas iguales (corcheas en 4/4 o negras en 2/2). Las casillas impares (1, 3, 5, 7) son tiempos téticos y las pares (2, 4, 6, 8) son contratiempos.', use: 'Haz clic en cualquier casilla para activar o desactivar ataques y ver el cambio en vivo en la partitura.' },
+                        { term: 'Descansos (Puntos de Reposo)', meaning: 'Un descanso es cualquier nota a la que NO le sigue inmediatamente otra nota en la casilla siguiente. El oído percibe el groove principalmente por dónde aterrizan estos descansos.', use: 'Las casillas en verde indican descansos bien ubicados; en rojo indican descansos sobre una zona ×.' },
+                        { term: 'Anticipaciones (Corchea A♪ y Negra A♩)', meaning: 'Un descanso en contratiempo anticipa una corchea el pulso siguiente (síncopa). Un descanso en la casilla 7 (tiempo 4) sin ataque en el tiempo 1 siguiente crea la anticipación fuerte de negra.', use: 'Combina tiempos téticos con anticipaciones para evitar ritmos planos o mecánicos.' }
+                    ]
+                },
+                {
+                    heading: '2. Mapa de Clave (| · ╵ · ×) y Uniformidad Máxima',
+                    cards: [
+                        { term: 'Los 3 Estados del Mapa de Clave', meaning: 'Línea larga (|) = zonas fuertes donde mejor suenan los descansos; línea corta (╵) = zonas ocasionales; equis (×) = zonas poco frecuentes que suelen sentirse cruzadas con la clave.', use: 'Activa «🥁 Clave en B» y prueba voltear «Clave 2-3 ↔ 3-2» para escuchar la orientación exacta.' },
+                        { term: 'Mejorar Groove (4 Pasos) y Uniformidad Máxima', meaning: 'Los 4 pasos transforman un ritmo plano en un groove con clave aplicando anticipaciones y eliminando descansos en ×. Uniformidad Máxima distribuye k golpes en n pasos lo más equidistantes posible (Tresillo 3/8, Cinquillo 5/8, Bossa 5/16).', use: 'Usa los botones Pos 2 / 4 / 6 / 8 junto al Pad de Precisión 0 ms para dominar cada contratiempo.' }
                     ]
                 }
             ]
@@ -6139,6 +6203,248 @@
         saveState();
     }
 
+    // =========================================================================
+    // 12E. LABORATORIO DE GROOVE Y CLAVE (16 PASOS EN VIVO)
+    // =========================================================================
+    const GROOVE_SIDE_2_MAP   = ['s', 's', 'L', 'X', 'L', 's', 's', 'L'];
+    const GROOVE_SIDE_3_MAP   = ['s', 's', 'X', 'L', 's', 's', 'L', 's'];
+    const GROOVE_SIDE_2_CLAVE = [0, 0, 1, 0, 1, 0, 0, 0];
+    const GROOVE_SIDE_3_CLAVE = [1, 0, 0, 1, 0, 0, 1, 0];
+
+    function getGrooveMapAndClave(dir) {
+        if (dir === '3-2') {
+            return {
+                map: [...GROOVE_SIDE_3_MAP, ...GROOVE_SIDE_2_MAP],
+                clave: [...GROOVE_SIDE_3_CLAVE, ...GROOVE_SIDE_2_CLAVE],
+                bar1Lbl: 'Compás 1 · Lado «3»',
+                bar2Lbl: 'Compás 2 · Lado «2»'
+            };
+        }
+        return {
+            map: [...GROOVE_SIDE_2_MAP, ...GROOVE_SIDE_3_MAP],
+            clave: [...GROOVE_SIDE_2_CLAVE, ...GROOVE_SIDE_3_CLAVE],
+            bar1Lbl: 'Compás 1 · Lado «2»',
+            bar2Lbl: 'Compás 2 · Lado «3»'
+        };
+    }
+
+    function scoreGrooveForDir(steps, dir) {
+        const { map } = getGrooveMapAndClave(dir);
+        let totalDesc = 0;
+        let strong = 0;
+        let weak = 0;
+        for (let i = 0; i < 16; i++) {
+            if (steps[i] === 1 && steps[(i + 1) % 16] === 0) {
+                totalDesc++;
+                if (map[i] === 'L') strong++;
+                else if (map[i] === 'X') weak++;
+            }
+        }
+        const pct = totalDesc ? clamp(Math.round(((strong * 1.0 + (totalDesc - strong - weak) * 0.55 - weak * 0.5) / totalDesc) * 100), 0, 100) : 0;
+        return { totalDesc, strong, weak, pct };
+    }
+
+    function analyzeGroove(steps, dir) {
+        const cur = scoreGrooveForDir(steps, dir);
+        const altDir = dir === '2-3' ? '3-2' : '2-3';
+        const alt = scoreGrooveForDir(steps, altDir);
+        const info = [];
+        let antEighth = 0;
+        let antQuarter = 0;
+
+        for (let i = 0; i < 16; i++) {
+            const isOn = steps[i] === 1;
+            const isDescanso = isOn && steps[(i + 1) % 16] === 0;
+            const isAntQuarter = isOn && (i === 6 || i === 14) && steps[(i + 1) % 16] === 0 && steps[(i + 2) % 16] === 0;
+            const isAntEighth = isDescanso && !isAntQuarter && i % 2 === 1;
+            if (isAntQuarter) antQuarter++;
+            else if (isAntEighth) antEighth++;
+            info.push({ isOn, isDescanso, isAntEighth, isAntQuarter });
+        }
+        return { info, cur, alt, altDir, antEighth, antQuarter };
+    }
+
+    function steps16ToBeats(steps, accentMask = null) {
+        const beats = [];
+        for (let b = 0; b < 8; b++) {
+            const s0 = steps[b * 2] ? (accentMask && accentMask[b * 2] ? 2 : 1) : 0;
+            const s1 = steps[b * 2 + 1] ? (accentMask && accentMask[b * 2 + 1] ? 2 : 1) : 0;
+            beats.push(createSimpleBeat(2, [s0, s1]));
+        }
+        return beats;
+    }
+
+    function syncGrooveToScore() {
+        isCompare44_22 = false;
+        state.partitionMode = false;
+        state.partitionMeterBeats = null;
+        state.kriyaLabels = null;
+
+        const { clave } = getGrooveMapAndClave(grooveClaveDir);
+        const aData = analyzeGroove(grooveSteps, grooveClaveDir);
+        const accentMask = aData.info.map((x) => x.isDescanso);
+
+        const isHalfMeter = state.timeSigDen === 2;
+        state.tracks.A = steps16ToBeats(grooveSteps, accentMask);
+        state.beatsPerBar = 8;
+        if (isHalfMeter) {
+            state.selectedMeter = '2/2';
+            state.timeSigNum = 2;
+            state.timeSigDen = 2;
+            state.beatsPerMeasure = 2;
+            state.numMeasures = 4;
+        } else {
+            state.selectedMeter = '4/4';
+            state.timeSigNum = 4;
+            state.timeSigDen = 4;
+            state.beatsPerMeasure = 4;
+            state.numMeasures = 2;
+        }
+
+        if (grooveClaveB) {
+            state.trackBEnabled = true;
+            state.trackBAutoMode = false;
+            state.trackBMode = 'sync';
+            state.trackBBeats = 8;
+            state.dualView = true;
+            state.soundTimbreB = 'clave';
+            state.tracks.B = steps16ToBeats(clave, clave);
+        }
+
+        if (currentBeatA >= state.beatsPerBar) currentBeatA = currentBeatA % state.beatsPerBar;
+        if (currentBeatB >= state.tracks.B.length) currentBeatB = currentBeatB % Math.max(1, state.tracks.B.length);
+        cachedSolkattuA = computeBarSolkattu(state.tracks.A);
+        cachedSolkattuB = computeBarSolkattu(state.tracks.B);
+        ensureTrackLengths();
+        syncAllUI();
+        renderGrooveLab();
+        saveState();
+    }
+
+    function renderGrooveLab() {
+        if (!dom.grooveGrid || !dom.grooveAnalysis) return;
+        const { map, clave, bar1Lbl, bar2Lbl } = getGrooveMapAndClave(grooveClaveDir);
+        const res = analyzeGroove(grooveSteps, grooveClaveDir);
+
+        if (dom.btnGrooveClaveDir) dom.btnGrooveClaveDir.textContent = `Clave: ${grooveClaveDir}`;
+        if (dom.btnGrooveClaveB) dom.btnGrooveClaveB.classList.toggle('is-active', grooveClaveB);
+
+        const renderBar = (startIdx, title) => {
+            let cells = '';
+            for (let i = startIdx; i < startIdx + 8; i++) {
+                const m = map[i];
+                const sym = m === 'L' ? '|' : m === 'X' ? '×' : '╵';
+                const symCls = m === 'L' ? 'is-strong' : m === 'X' ? 'is-weak' : 'is-short';
+                const st = res.info[i];
+                const isTetic = i % 2 === 0;
+                const btnCls = [
+                    'groove-cell-btn',
+                    isTetic ? 'is-tetic' : '',
+                    clave[i] ? 'is-clave-hit' : '',
+                    st.isOn ? 'is-on' : '',
+                    st.isDescanso ? 'is-descanso' : '',
+                    st.isDescanso && m === 'X' ? 'is-in-x' : ''
+                ]
+                    .filter(Boolean)
+                    .join(' ');
+                const tag = st.isAntQuarter
+                    ? '<span class="groove-cell-tag is-ant">A♩</span>'
+                    : st.isAntEighth
+                        ? '<span class="groove-cell-tag is-ant">A♪</span>'
+                        : st.isDescanso && m === 'X'
+                            ? '<span class="groove-cell-tag is-bad">×</span>'
+                            : st.isDescanso
+                                ? '<span class="groove-cell-tag">D</span>'
+                                : `<span class="groove-cell-tag">${(i % 8) + 1}</span>`;
+                cells += `
+                <div class="groove-cell-col">
+                    <span class="groove-map-sym ${symCls}" title="${m === 'L' ? 'Posición fuerte (|)' : m === 'X' ? 'Posición débil (×)' : 'Posición ocasional (╵)'}">${sym}</span>
+                    <button type="button" class="${btnCls}" data-gcell="${i}">${st.isOn ? '●' : ''}</button>
+                    ${tag}
+                </div>`;
+            }
+            return `
+            <div class="groove-bar-group">
+                <div class="groove-bar-lbl">
+                    <span>${title}</span>
+                    <span style="color:#f59e0b;">▬ Clave</span>
+                </div>
+                <div class="groove-cells">${cells}</div>
+            </div>`;
+        };
+
+        dom.grooveGrid.innerHTML = renderBar(0, bar1Lbl) + renderBar(8, bar2Lbl);
+
+        const suggestFlip = res.cur.totalDesc > 0 && res.alt.pct > res.cur.pct + 10
+            ? `<span style="color:#fcd34d;">💡 Encaja mejor en Clave ${res.altDir} (${res.alt.pct}%)</span>`
+            : `<span style="color:#34d399;">✓ Buena afinidad con Clave ${grooveClaveDir} (${res.cur.pct}%)</span>`;
+
+        dom.grooveAnalysis.innerHTML = `
+            <span>Descansos: <strong>${res.cur.strong}/${res.cur.totalDesc}</strong> fuertes (|) · <strong style="color:${res.cur.weak ? '#f87171' : '#34d399'};">${res.cur.weak}</strong> en × · Anticipaciones: <strong>${res.antEighth}♪ / ${res.antQuarter}♩</strong></span>
+            ${suggestFlip}`;
+    }
+
+    function applyGrooveTransformStep(stepNum) {
+        const s2Off = grooveClaveDir === '2-3' ? 0 : 8;
+        const s3Off = grooveClaveDir === '2-3' ? 8 : 0;
+
+        if (stepNum === 0) {
+            // Ritmo plano puramente tético (tiempos 1, 2, 3, 4 en ambos compases)
+            grooveSteps = [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0];
+        } else if (stepNum === 1) {
+            // Paso 1: Anticipación fuerte de negra (tiempo 1 del lado 2 movido al tiempo 4 del lado 3)
+            grooveSteps[s2Off] = 0;
+            grooveSteps[s3Off + 6] = 1;
+            grooveSteps[s3Off + 7] = 0;
+        } else if (stepNum === 2) {
+            // Paso 2: Anticipación de corchea al tiempo 1 del lado 3 (casilla 8 del lado 2)
+            grooveSteps[s3Off] = 0;
+            grooveSteps[s2Off + 7] = 1;
+        } else if (stepNum === 3) {
+            // Paso 3: Eliminar descansos en zonas × desplazándolos 1 corchea hacia atrás
+            const { map } = getGrooveMapAndClave(grooveClaveDir);
+            for (let i = 0; i < 16; i++) {
+                if (map[i] === 'X' && grooveSteps[i] === 1 && grooveSteps[(i + 1) % 16] === 0) {
+                    grooveSteps[i] = 0;
+                    grooveSteps[(i + 15) % 16] = 1;
+                }
+            }
+        } else if (stepNum === 4) {
+            // Paso 4: Anticipar el tiempo 3 del lado 3 (casilla 4 = contratiempo del tresillo)
+            grooveSteps[s3Off + 4] = 0;
+            grooveSteps[s3Off + 3] = 1;
+        }
+        syncGrooveToScore();
+    }
+
+    function applyEuclideanGroove(k, n) {
+        const pat = [];
+        for (let i = 0; i < n; i++) {
+            pat.push(Math.floor(((i + 1) * k) / n) > Math.floor((i * k) / n) ? 1 : 0);
+        }
+        // Rotar para que el primer ataque caiga en la casilla 0 (Tiempo 1)
+        const firstOne = pat.indexOf(1);
+        const rotated = firstOne > 0 ? [...pat.slice(firstOne), ...pat.slice(0, firstOne)] : pat;
+        grooveSteps = n === 8 ? [...rotated, ...rotated] : rotated.slice(0, 16);
+        syncGrooveToScore();
+    }
+
+    function applySingleOffbeatPractice(posIdx) {
+        grooveSteps = Array(16).fill(0);
+        grooveSteps[posIdx] = 1;
+        grooveSteps[posIdx + 8] = 1;
+        syncGrooveToScore();
+    }
+
+    function toggleGrooveLab() {
+        if (!dom.cardGroove) return;
+        const isHidden = dom.cardGroove.classList.toggle('hidden');
+        if (dom.btnToggleGroove) dom.btnToggleGroove.classList.toggle('is-active', !isHidden);
+        if (!isHidden) {
+            renderGrooveLab();
+        }
+    }
+
     function setNumMeasures(targetCount) {
         const mBeats = Math.max(1, state.beatsPerMeasure || state.beatsPerBar || 4);
         const maxMeasures = Math.max(1, Math.min(16, Math.floor(64 / mBeats)));
@@ -6326,20 +6632,25 @@
                 dom.btnToggleBannerBody.textContent = collapsed ? 'Ver guía' : 'Ocultar guía';
             });
         }
+        const updateZoomButtons = () => {
+            const z = clamp(state.scoreZoom || 100, 50, 250);
+            if (dom.btnZoomIn) dom.btnZoomIn.textContent = z > 100 ? `🔍+ ${z}%` : '🔍+';
+            if (dom.btnZoomOut) dom.btnZoomOut.textContent = z < 100 ? `🔍− ${z}%` : '🔍−';
+        };
         if (dom.btnZoomIn) {
             dom.btnZoomIn.addEventListener('click', () => {
-                state.scoreZoom = clamp((state.scoreZoom || 100) + 25, 100, 250);
+                state.scoreZoom = clamp((state.scoreZoom || 100) + 25, 50, 250);
                 lastScrolledRow = -1;
-                dom.btnZoomIn.textContent = state.scoreZoom > 100 ? `🔍+ ${state.scoreZoom}%` : '🔍+';
+                updateZoomButtons();
                 renderNotationSVG();
             });
         }
         if (dom.btnZoomOut) {
             dom.btnZoomOut.addEventListener('click', () => {
-                state.scoreZoom = clamp((state.scoreZoom || 100) - 25, 100, 250);
+                state.scoreZoom = clamp((state.scoreZoom || 100) - 25, 50, 250);
                 lastScrolledRow = -1;
-                dom.btnZoomIn.textContent = state.scoreZoom > 100 ? `🔍+ ${state.scoreZoom}%` : '🔍+';
-                if (state.scoreZoom === 100 && dom.svgWrapper) dom.svgWrapper.scrollTo({ left: 0, behavior: 'smooth' });
+                updateZoomButtons();
+                if (state.scoreZoom <= 100 && dom.svgWrapper) dom.svgWrapper.scrollTo({ left: 0, behavior: 'smooth' });
                 renderNotationSVG();
             });
         }
@@ -6814,6 +7125,56 @@
                 dom.btnTogglePad.classList.toggle('is-active', !isHidden);
             });
         }
+        if (dom.btnToggleGroove) dom.btnToggleGroove.addEventListener('click', toggleGrooveLab);
+        if (dom.btnCloseGroove) dom.btnCloseGroove.addEventListener('click', toggleGrooveLab);
+        if (dom.btnGrooveClaveDir) {
+            dom.btnGrooveClaveDir.addEventListener('click', () => {
+                grooveClaveDir = grooveClaveDir === '2-3' ? '3-2' : '2-3';
+                syncGrooveToScore();
+            });
+        }
+        if (dom.btnGrooveClaveB) {
+            dom.btnGrooveClaveB.addEventListener('click', () => {
+                grooveClaveB = !grooveClaveB;
+                if (!grooveClaveB) {
+                    state.trackBEnabled = false;
+                    state.dualView = false;
+                    syncAllUI();
+                    renderGrooveLab();
+                    saveState();
+                } else {
+                    syncGrooveToScore();
+                }
+            });
+        }
+        if (dom.grooveGrid) {
+            dom.grooveGrid.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-gcell]');
+                if (!btn) return;
+                const idx = parseInt(btn.dataset.gcell, 10);
+                grooveSteps[idx] = grooveSteps[idx] ? 0 : 1;
+                syncGrooveToScore();
+            });
+        }
+        if (dom.cardGroove) {
+            dom.cardGroove.addEventListener('click', (e) => {
+                const gstep = e.target.closest('[data-gstep]');
+                if (gstep) {
+                    applyGrooveTransformStep(parseInt(gstep.dataset.gstep, 10));
+                    return;
+                }
+                const euc = e.target.closest('[data-euclid]');
+                if (euc) {
+                    const [k, n] = euc.dataset.euclid.split(',').map((v) => parseInt(v, 10));
+                    applyEuclideanGroove(k, n);
+                    return;
+                }
+                const posBtn = e.target.closest('[data-pos]');
+                if (posBtn) {
+                    applySingleOffbeatPractice(parseInt(posBtn.dataset.pos, 10));
+                }
+            });
+        }
         dom.btnPrecisionPad.addEventListener('pointerdown', (e) => {
             e.preventDefault();
             dom.btnPrecisionPad.classList.add('pad-hit');
@@ -7159,6 +7520,7 @@
             if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
             else if (e.key === 't' || e.key === 'T') { e.preventDefault(); handleTap(); }
             else if (e.key === 'p' || e.key === 'P') { e.preventDefault(); evaluatePrecisionHit(); }
+            else if (e.key === 'g' || e.key === 'G') { e.preventDefault(); toggleGrooveLab(); }
             else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); applyRandomRestsToCurrentExercise(); }
             else if (e.key === 'm' || e.key === 'M') { e.preventDefault(); toggleScoreFullscreen(); }
             else if (e.key === 'h' || e.key === 'H') { if (isScoreFullscreen) { e.preventDefault(); setFsToolsHidden(!fsToolsHidden); } }

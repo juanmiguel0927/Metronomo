@@ -151,6 +151,7 @@
                             <button type="button" id="btn-quick-rests" class="monitor-btn" title="Insertar silencios aleatorios en el ejercicio actual (Tecla R)">🎲 Silencios</button>
                             <button type="button" id="btn-quick-restore" class="monitor-btn hidden" title="Restaurar todas las notas originales">↩ Notas</button>
                             <button type="button" id="btn-toggle-pad" class="monitor-btn" title="Mostrar u ocultar el Pad de Precisión justo debajo de la partitura">🎯 Pad</button>
+                            <button type="button" id="btn-toggle-groove" class="monitor-btn" title="Abrir Laboratorio de Groove y Clave de 16 pasos bajo la partitura (Tecla G)">🧩 Groove</button>
                             <button type="button" id="btn-dual-view" class="monitor-btn hidden" title="Mostrar Pista A y Pista B apiladas simultáneamente (Tecla D)">Vista Dual</button>
                             <button type="button" id="btn-cursor-toggle" class="monitor-btn is-active" title="Activar o desactivar cursor visual (Tecla C)">Cursor: ON</button>
                             <button type="button" id="btn-toggle-track-b" class="monitor-btn">Activar Pista B</button>
@@ -211,6 +212,47 @@
                         <div class="precision-dock-bottom">
                             <button type="button" id="btn-precision-pad" class="precision-pad-btn">🎯 GOLPEAR PAD (Tecla P)</button>
                             <span id="precision-ms" class="precision-status-txt">Toca al pulso mientras ves la partitura</span>
+                        </div>
+                    </div>
+                    <!-- LABORATORIO DE GROOVE Y CLAVE (16 POSICIONES EN VIVO BAJO LA PARTITURA) -->
+                    <div id="card-groove" class="groove-dock hidden">
+                        <div class="groove-header">
+                            <span class="groove-title">🧩 Laboratorio de Groove y Clave (16 pasos)</span>
+                            <div class="groove-header-actions">
+                                <button type="button" id="btn-groove-clave-dir" class="monitor-btn is-active" style="padding:4px 8px;">Clave: 2-3</button>
+                                <button type="button" id="btn-groove-clave-b" class="monitor-btn" style="padding:4px 8px;" title="Hacer sonar la clave real en Pista B (timbre Clave)">🥁 Clave en B</button>
+                                <button type="button" class="monitor-btn resource-help-btn" data-help-topic="groove" style="padding:4px 8px; color:#fbbf24; border-color:#b45309;">? Guía</button>
+                                <button type="button" id="btn-close-groove" class="monitor-btn" style="padding:4px 8px;" aria-label="Cerrar Laboratorio de Groove">✕</button>
+                            </div>
+                        </div>
+
+                        <div id="groove-grid" class="groove-bars-wrap"></div>
+
+                        <div id="groove-analysis" class="groove-analysis"></div>
+
+                        <div class="groove-tools-row">
+                            <div class="groove-tool-group">
+                                <span class="groove-tool-lbl">Mejorar Groove:</span>
+                                <button type="button" class="groove-mini-btn" data-gstep="0">Plano</button>
+                                <button type="button" class="groove-mini-btn" data-gstep="1">1·Ant ♩</button>
+                                <button type="button" class="groove-mini-btn" data-gstep="2">2·Ant ♪</button>
+                                <button type="button" class="groove-mini-btn" data-gstep="3">3·Sin ×</button>
+                                <button type="button" class="groove-mini-btn" data-gstep="4">4·Clave</button>
+                            </div>
+                            <div class="groove-tool-group">
+                                <span class="groove-tool-lbl">Uniformidad:</span>
+                                <button type="button" class="groove-mini-btn" data-euclid="3,8">3/8 Tresillo</button>
+                                <button type="button" class="groove-mini-btn" data-euclid="5,8">5/8 Cinquillo</button>
+                                <button type="button" class="groove-mini-btn" data-euclid="5,16">5/16 Bossa</button>
+                                <button type="button" class="groove-mini-btn" data-euclid="7,16">7/16 Afro</button>
+                            </div>
+                            <div class="groove-tool-group">
+                                <span class="groove-tool-lbl">Contratiempo:</span>
+                                <button type="button" class="groove-mini-btn" data-pos="1">Pos 2</button>
+                                <button type="button" class="groove-mini-btn" data-pos="3">Pos 4</button>
+                                <button type="button" class="groove-mini-btn" data-pos="5">Pos 6</button>
+                                <button type="button" class="groove-mini-btn" data-pos="7">Pos 8</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1078,6 +1120,7 @@
                         <tr><td><kbd>Espacio</kbd></td><td>Iniciar / Detener el metrónomo</td></tr>
                         <tr><td><kbd>T</kbd></td><td>Tap Tempo (promedia de 2 a 4 golpes)</td></tr>
                         <tr><td><kbd>P</kbd></td><td>Golpear Pad de Precisión (medición en ms)</td></tr>
+                        <tr><td><kbd>G</kbd></td><td>Abrir / Cerrar Laboratorio de Groove y Clave (16 pasos)</td></tr>
                         <tr><td><kbd>R</kbd></td><td>Insertar Silencios Aleatorios en las notas del ejercicio actual</td></tr>
                         <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Subir / Bajar 1 BPM (+<kbd>Shift</kbd> = ±5 BPM)</td></tr>
                         <tr><td><kbd>A</kbd> / <kbd>B</kbd></td><td>Cambiar entre Pista A y Pista B</td></tr>
