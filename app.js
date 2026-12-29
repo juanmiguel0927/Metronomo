@@ -1626,11 +1626,9 @@
         btnTutorial: $('btn-tutorial'),
         btnHelp: $('btn-help'),
         installModal: $('install-modal'),
-        btnCloseInstall: $('btn-close-install'),
-        installNativeWrap: $('install-native-wrap'),
+        btnInstallDismiss: $('btn-install-dismiss'),
         btnTriggerNativeInstall: $('btn-trigger-native-install'),
-        installCardAndroid: $('install-card-android'),
-        installCardIos: $('install-card-ios'),
+        installManualHint: $('install-manual-hint'),
         mobileNavTabs: $('mobile-nav-tabs'),
         tourOverlay: $('tour-overlay'),
         tourStepBadge: $('tour-step-badge'),
@@ -6615,68 +6613,85 @@
         dom.btnTutorial.addEventListener('click', startTutorial);
         dom.btnHelp.addEventListener('click', () => openModal(dom.helpModal));
 
-        // Instalación automática PWA fuera de la app (Android / iPhone / PC)
+        // Instalación automática PWA (solo modal Instalar / No instalar; si ya está instalada, abre directo la app)
+        const PWA_INSTALLED_KEY = 'jmrr_pwa_installed_v1';
         let deferredInstallPrompt = null;
         const isStandaloneApp =
             window.matchMedia('(display-mode: standalone)').matches ||
             window.navigator.standalone === true;
 
+        if (isStandaloneApp) {
+            try { localStorage.setItem(PWA_INSTALLED_KEY, '1'); } catch {}
+        }
+
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredInstallPrompt = e;
-            if (dom.installNativeWrap) dom.installNativeWrap.classList.remove('hidden');
+            // Si el navegador ofrece instalar, significa que actualmente NO está instalada
+            try { localStorage.removeItem(PWA_INSTALLED_KEY); } catch {}
         });
+
         window.addEventListener('appinstalled', () => {
             deferredInstallPrompt = null;
-            if (dom.installNativeWrap) dom.installNativeWrap.classList.add('hidden');
+            try { localStorage.setItem(PWA_INSTALLED_KEY, '1'); } catch {}
             closeAllModals();
         });
-        const triggerNativeInstall = async () => {
-            if (!deferredInstallPrompt) return;
-            deferredInstallPrompt.prompt();
-            try { await deferredInstallPrompt.userChoice; } catch {}
-            deferredInstallPrompt = null;
-            if (dom.installNativeWrap) dom.installNativeWrap.classList.add('hidden');
-            closeAllModals();
-        };
+
         if (dom.btnTriggerNativeInstall) {
-            dom.btnTriggerNativeInstall.addEventListener('click', triggerNativeInstall);
+            dom.btnTriggerNativeInstall.addEventListener('click', async () => {
+                if (deferredInstallPrompt) {
+                    deferredInstallPrompt.prompt();
+                    try {
+                        const res = await deferredInstallPrompt.userChoice;
+                        if (res && res.outcome === 'accepted') {
+                            try { localStorage.setItem(PWA_INSTALLED_KEY, '1'); } catch {}
+                        }
+                    } catch {}
+                    deferredInstallPrompt = null;
+                    closeAllModals();
+                    return;
+                }
+                // En iPhone/iPad (Safari) o navegadores sin prompt nativo, muestra la indicación exacta al tocar "Instalar"
+                const ua = navigator.userAgent || '';
+                const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                if (dom.installManualHint) {
+                    dom.installManualHint.innerHTML = isIos
+                        ? 'En <strong>Safari</strong> toca el botón <strong>Compartir (↑)</strong> en la barra inferior y selecciona <strong>«Agregar a inicio»</strong>.'
+                        : 'En tu navegador toca el menú <strong>⋮</strong> (arriba a la derecha) y selecciona <strong>«Instalar aplicación»</strong> o <strong>«Agregar a la pantalla principal»</strong>.';
+                    dom.installManualHint.classList.remove('hidden');
+                }
+            });
         }
-        if (dom.btnCloseInstall) dom.btnCloseInstall.addEventListener('click', closeAllModals);
+        if (dom.btnInstallDismiss) {
+            dom.btnInstallDismiss.addEventListener('click', closeAllModals);
+        }
         if (dom.installModal) {
             dom.installModal.addEventListener('click', (e) => {
                 if (e.target === dom.installModal) closeAllModals();
             });
         }
 
-        // Al abrir desde navegador (no instalada): mostrar aviso automático tras el splash
+        // Mostrar el modal de instalación automáticamente solo si NO está instalada
         if (!isStandaloneApp && (location.protocol === 'https:' || location.hostname === 'localhost')) {
             setTimeout(async () => {
                 if (isStandaloneApp) return;
-                // Si Android detecta que la PWA ya está instalada, invita a abrirla directamente en la app instalada
                 let alreadyInstalled = false;
-                if ('getInstalledRelatedApps' in navigator) {
+                try {
+                    if (localStorage.getItem(PWA_INSTALLED_KEY) === '1' && !deferredInstallPrompt) {
+                        alreadyInstalled = true;
+                    }
+                } catch {}
+                if (!alreadyInstalled && 'getInstalledRelatedApps' in navigator) {
                     try {
                         const related = await navigator.getInstalledRelatedApps();
-                        alreadyInstalled = Array.isArray(related) && related.length > 0;
+                        if (Array.isArray(related) && related.length > 0) alreadyInstalled = true;
                     } catch {}
                 }
-                const ua = navigator.userAgent || '';
-                const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-                if (alreadyInstalled) {
-                    if (dom.installNativeWrap) {
-                        dom.installNativeWrap.classList.remove('hidden');
-                        dom.installNativeWrap.innerHTML = `
-                            <div style="font-size:12px; font-weight:700; color:var(--text-main);">✓ Ya tienes METRÓNOMO PRO instalada en este dispositivo.</div>
-                            <a href="./index.html" target="_blank" rel="noopener" class="btn-emerald" style="text-decoration:none; display:inline-block;">🚀 Abrir en la App</a>`;
-                    }
-                    if (dom.installModal) openModal(dom.installModal);
-                    return;
-                }
-                if (dom.installCardIos) dom.installCardIos.style.borderColor = isIos ? 'var(--accent-emerald)' : '';
-                if (dom.installCardAndroid) dom.installCardAndroid.style.borderColor = !isIos ? 'var(--accent-blue)' : '';
+                // Si ya está instalada, NO mostrar modal y dejar la app abierta directamente
+                if (alreadyInstalled) return;
+                if (dom.installManualHint) dom.installManualHint.classList.add('hidden');
                 if (dom.installModal) openModal(dom.installModal);
-            }, 5200);
+            }, 5100);
         }
 
         // Mobile tabs navigation

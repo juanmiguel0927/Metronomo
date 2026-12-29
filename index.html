@@ -1248,45 +1248,19 @@
     </div>
 
     <!-- =======================================================================
-         MODAL 7: INSTALAR APP EN ANDROID Y IPHONE (PWA)
+         MODAL 7: INSTALAR APP (ANDROID / IPHONE / PC)
          ======================================================================= -->
     <div id="install-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
-        <div class="modal-box" style="max-width:560px;">
-            <div class="modal-header">
-                <div>
-                    <h2 id="install-modal-title" class="modal-title">Instalar METRÓNOMO PRO</h2>
-                    <p style="font-size:12px; color:var(--text-muted);">Úsala como app nativa en pantalla completa y 100 % offline en Android, iPhone o PC.</p>
-                </div>
-                <button type="button" id="btn-close-install" class="modal-close" aria-label="Cerrar">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </button>
-            </div>
-
-            <div id="install-native-wrap" class="hidden" style="margin-bottom:12px; padding:12px; border-radius:12px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.45); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                <div style="font-size:12px; font-weight:700; color:var(--text-main);">Instalación directa disponible en este dispositivo</div>
-                <button type="button" id="btn-trigger-native-install" class="btn-emerald">📲 Instalar ahora</button>
-            </div>
-
-            <div class="glossary-grid" style="grid-template-columns:1fr;">
-                <div id="install-card-android" class="glossary-card">
-                    <div class="glossary-term">🤖 Android (Chrome / Edge / Samsung Internet)</div>
-                    <div class="glossary-meaning">
-                        1. Abre esta página en <strong>Google Chrome</strong>.<br/>
-                        2. Pulsa el botón <strong>«Instalar ahora»</strong> arriba o toca el menú <strong>⋮</strong> (esquina superior derecha).<br/>
-                        3. Selecciona <strong>«Instalar aplicación»</strong> o <strong>«Agregar a la pantalla principal»</strong> y confirma.
-                    </div>
-                    <div class="glossary-use">Se creará el ícono de METRÓNOMO PRO en tu cajón de apps y funcionará sin internet.</div>
-                </div>
-
-                <div id="install-card-ios" class="glossary-card">
-                    <div class="glossary-term">🍎 iPhone / iPad (Safari)</div>
-                    <div class="glossary-meaning">
-                        1. Abre esta página en <strong>Safari</strong> (navegador de Apple).<br/>
-                        2. Toca el botón <strong>Compartir</strong> (cuadro con flecha hacia arriba <strong>⎋ / ↑</strong> en la barra inferior).<br/>
-                        3. Desliza hacia abajo y toca <strong>«Agregar a inicio»</strong> (<em>Add to Home Screen</em>) → <strong>«Agregar»</strong>.
-                    </div>
-                    <div class="glossary-use">Al abrirla desde el ícono de inicio se ejecutará a pantalla completa con soporte para el área segura de iPhone.</div>
-                </div>
+        <div class="modal-box" style="max-width:380px; text-align:center; padding:24px 20px;">
+            <img src="ICO.jpg" alt="METRÓNOMO PRO" style="width:68px; height:68px; border-radius:16px; object-fit:cover; margin:0 auto 12px; display:block; box-shadow:0 8px 22px rgba(79,70,229,0.35); border:2px solid rgba(99,102,241,0.45);" />
+            <h2 id="install-modal-title" class="modal-title" style="justify-content:center; margin-bottom:6px;">Instalar METRÓNOMO PRO</h2>
+            <p style="font-size:12.5px; color:var(--text-secondary); line-height:1.45; margin-bottom:16px;">
+                Accede en pantalla completa y 100 % sin conexión directamente desde tu pantalla de inicio.
+            </p>
+            <div id="install-manual-hint" class="hidden" style="margin-bottom:14px; padding:10px 12px; border-radius:10px; background:var(--bg-subtle); border:1px solid var(--border-strong); font-size:12px; color:var(--text-main); line-height:1.45; text-align:left;"></div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <button type="button" id="btn-install-dismiss" class="mini-btn" style="padding:11px 12px; font-size:12px; border-radius:10px;">No instalar</button>
+                <button type="button" id="btn-trigger-native-install" class="btn-emerald" style="padding:11px 12px; font-size:12px; border-radius:10px;">Instalar</button>
             </div>
         </div>
     </div>
