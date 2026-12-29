@@ -10,6 +10,15 @@
   "theme_color": "#0f172a",
   "orientation": "any",
   "categories": ["music", "education"],
+  "launch_handler": {
+    "client_mode": ["focus-existing", "auto"]
+  },
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://juanmiguel0927.github.io/Metronomo/manifest.json"
+    }
+  ],
   "icons": [
     {
       "src": "ICO.jpg",

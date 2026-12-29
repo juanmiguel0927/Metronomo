@@ -1625,7 +1625,6 @@
         btnReset: $('btn-reset'),
         btnTutorial: $('btn-tutorial'),
         btnHelp: $('btn-help'),
-        btnInstallApp: $('btn-install-app'),
         installModal: $('install-modal'),
         btnCloseInstall: $('btn-close-install'),
         installNativeWrap: $('install-native-wrap'),
@@ -6616,14 +6615,12 @@
         dom.btnTutorial.addEventListener('click', startTutorial);
         dom.btnHelp.addEventListener('click', () => openModal(dom.helpModal));
 
-        // Instalación PWA (Android / iPhone / PC)
+        // Instalación automática PWA fuera de la app (Android / iPhone / PC)
         let deferredInstallPrompt = null;
         const isStandaloneApp =
             window.matchMedia('(display-mode: standalone)').matches ||
             window.navigator.standalone === true;
-        if (isStandaloneApp && dom.btnInstallApp) {
-            dom.btnInstallApp.classList.add('hidden');
-        }
+
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredInstallPrompt = e;
@@ -6631,7 +6628,6 @@
         });
         window.addEventListener('appinstalled', () => {
             deferredInstallPrompt = null;
-            if (dom.btnInstallApp) dom.btnInstallApp.classList.add('hidden');
             if (dom.installNativeWrap) dom.installNativeWrap.classList.add('hidden');
             closeAllModals();
         });
@@ -6646,24 +6642,41 @@
         if (dom.btnTriggerNativeInstall) {
             dom.btnTriggerNativeInstall.addEventListener('click', triggerNativeInstall);
         }
-        if (dom.btnInstallApp) {
-            dom.btnInstallApp.addEventListener('click', () => {
-                if (deferredInstallPrompt) {
-                    triggerNativeInstall();
-                    return;
-                }
-                const ua = navigator.userAgent || '';
-                const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-                if (dom.installCardIos) dom.installCardIos.style.borderColor = isIos ? 'var(--accent-emerald)' : '';
-                if (dom.installCardAndroid) dom.installCardAndroid.style.borderColor = !isIos ? 'var(--accent-blue)' : '';
-                if (dom.installModal) openModal(dom.installModal);
-            });
-        }
         if (dom.btnCloseInstall) dom.btnCloseInstall.addEventListener('click', closeAllModals);
         if (dom.installModal) {
             dom.installModal.addEventListener('click', (e) => {
                 if (e.target === dom.installModal) closeAllModals();
             });
+        }
+
+        // Al abrir desde navegador (no instalada): mostrar aviso automático tras el splash
+        if (!isStandaloneApp && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+            setTimeout(async () => {
+                if (isStandaloneApp) return;
+                // Si Android detecta que la PWA ya está instalada, invita a abrirla directamente en la app instalada
+                let alreadyInstalled = false;
+                if ('getInstalledRelatedApps' in navigator) {
+                    try {
+                        const related = await navigator.getInstalledRelatedApps();
+                        alreadyInstalled = Array.isArray(related) && related.length > 0;
+                    } catch {}
+                }
+                const ua = navigator.userAgent || '';
+                const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                if (alreadyInstalled) {
+                    if (dom.installNativeWrap) {
+                        dom.installNativeWrap.classList.remove('hidden');
+                        dom.installNativeWrap.innerHTML = `
+                            <div style="font-size:12px; font-weight:700; color:var(--text-main);">✓ Ya tienes METRÓNOMO PRO instalada en este dispositivo.</div>
+                            <a href="./index.html" target="_blank" rel="noopener" class="btn-emerald" style="text-decoration:none; display:inline-block;">🚀 Abrir en la App</a>`;
+                    }
+                    if (dom.installModal) openModal(dom.installModal);
+                    return;
+                }
+                if (dom.installCardIos) dom.installCardIos.style.borderColor = isIos ? 'var(--accent-emerald)' : '';
+                if (dom.installCardAndroid) dom.installCardAndroid.style.borderColor = !isIos ? 'var(--accent-blue)' : '';
+                if (dom.installModal) openModal(dom.installModal);
+            }, 5200);
         }
 
         // Mobile tabs navigation
