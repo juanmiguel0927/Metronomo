@@ -1,4 +1,6 @@
 {
+  "id": "./",
+  "scope": "./",
   "name": "METRÓNOMO PRO",
   "short_name": "METRÓNOMO PRO",
   "description": "Explora, construye y domina el ritmo.",
@@ -7,6 +9,7 @@
   "background_color": "#020617",
   "theme_color": "#0f172a",
   "orientation": "any",
+  "categories": ["music", "education"],
   "icons": [
     {
       "src": "ICO.jpg",

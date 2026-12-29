@@ -2,10 +2,15 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
     <meta name="theme-color" content="#0f172a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="METRÓNOMO PRO" />
     <title>METRÓNOMO PRO — Explora, construye y domina el ritmo.</title>
     <link rel="icon" type="image/jpeg" href="ICO.jpg" />
+    <link rel="apple-touch-icon" href="ICO.jpg" />
     <link rel="manifest" href="manifest.json" />
     <link rel="stylesheet" href="styles.css" />
 </head>
@@ -78,6 +83,10 @@
                 <button type="button" id="btn-help" class="util-btn" title="Glosario completo, guía y atajos">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                     <span>Ayuda</span>
+                </button>
+                <button type="button" id="btn-install-app" class="util-btn btn-training" title="Instalar METRÓNOMO PRO en Android, iPhone o PC">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Instalar</span>
                 </button>
             </div>
         </header>
@@ -258,12 +267,32 @@
                 </div>
             </section>
 
-            <!-- BARRA DE PESTAÑAS EXCLUSIVA PARA CELULAR (< 768px) -->
-            <nav id="mobile-nav-tabs" class="col-full mobile-nav-tabs" aria-label="Navegación móvil">
-                <button type="button" class="mobile-tab-btn active" data-mtab="tempo">Tempo y Compás</button>
-                <button type="button" class="mobile-tab-btn" data-mtab="audio">Audio y Voz</button>
-                <button type="button" class="mobile-tab-btn" data-mtab="trainers">Entrenar</button>
-                <button type="button" class="mobile-tab-btn" data-mtab="editor">Editor</button>
+            <!-- NAVEGACIÓN INFERIOR FIJA PARA MÓVIL Y TABLET (< 1024px) -->
+            <nav id="mobile-nav-tabs" class="bottom-nav-bar" aria-label="Navegación principal">
+                <button type="button" class="mobile-tab-btn active" data-mtab="tempo">
+                    <span class="bnav-pill">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                    </span>
+                    <span class="bnav-label">Inicio</span>
+                </button>
+                <button type="button" class="mobile-tab-btn" data-mtab="audio">
+                    <span class="bnav-pill">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                    </span>
+                    <span class="bnav-label">Audio</span>
+                </button>
+                <button type="button" class="mobile-tab-btn" data-mtab="trainers">
+                    <span class="bnav-pill">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    </span>
+                    <span class="bnav-label">Entrenar</span>
+                </button>
+                <button type="button" class="mobile-tab-btn" data-mtab="editor">
+                    <span class="bnav-pill">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                    </span>
+                    <span class="bnav-label">Editor</span>
+                </button>
             </nav>
 
             <!-- COLUMNA IZQUIERDA: TEMPO, COMPÁS, MEZCLADOR Y ENTRENADORES -->
@@ -1201,6 +1230,50 @@
             <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
                 <button type="button" id="btn-eval-cancel" class="mini-btn">Cancelar</button>
                 <button type="button" id="btn-eval-submit" class="btn-emerald">Guardar y Aplicar Recomendación</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =======================================================================
+         MODAL 7: INSTALAR APP EN ANDROID Y IPHONE (PWA)
+         ======================================================================= -->
+    <div id="install-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
+        <div class="modal-box" style="max-width:560px;">
+            <div class="modal-header">
+                <div>
+                    <h2 id="install-modal-title" class="modal-title">Instalar METRÓNOMO PRO</h2>
+                    <p style="font-size:12px; color:var(--text-muted);">Úsala como app nativa en pantalla completa y 100 % offline en Android, iPhone o PC.</p>
+                </div>
+                <button type="button" id="btn-close-install" class="modal-close" aria-label="Cerrar">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+
+            <div id="install-native-wrap" class="hidden" style="margin-bottom:12px; padding:12px; border-radius:12px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.45); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <div style="font-size:12px; font-weight:700; color:var(--text-main);">Instalación directa disponible en este dispositivo</div>
+                <button type="button" id="btn-trigger-native-install" class="btn-emerald">📲 Instalar ahora</button>
+            </div>
+
+            <div class="glossary-grid" style="grid-template-columns:1fr;">
+                <div id="install-card-android" class="glossary-card">
+                    <div class="glossary-term">🤖 Android (Chrome / Edge / Samsung Internet)</div>
+                    <div class="glossary-meaning">
+                        1. Abre esta página en <strong>Google Chrome</strong>.<br/>
+                        2. Pulsa el botón <strong>«Instalar ahora»</strong> arriba o toca el menú <strong>⋮</strong> (esquina superior derecha).<br/>
+                        3. Selecciona <strong>«Instalar aplicación»</strong> o <strong>«Agregar a la pantalla principal»</strong> y confirma.
+                    </div>
+                    <div class="glossary-use">Se creará el ícono de METRÓNOMO PRO en tu cajón de apps y funcionará sin internet.</div>
+                </div>
+
+                <div id="install-card-ios" class="glossary-card">
+                    <div class="glossary-term">🍎 iPhone / iPad (Safari)</div>
+                    <div class="glossary-meaning">
+                        1. Abre esta página en <strong>Safari</strong> (navegador de Apple).<br/>
+                        2. Toca el botón <strong>Compartir</strong> (cuadro con flecha hacia arriba <strong>⎋ / ↑</strong> en la barra inferior).<br/>
+                        3. Desliza hacia abajo y toca <strong>«Agregar a inicio»</strong> (<em>Add to Home Screen</em>) → <strong>«Agregar»</strong>.
+                    </div>
+                    <div class="glossary-use">Al abrirla desde el ícono de inicio se ejecutará a pantalla completa con soporte para el área segura de iPhone.</div>
+                </div>
             </div>
         </div>
     </div>

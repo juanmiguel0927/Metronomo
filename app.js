@@ -1625,6 +1625,13 @@
         btnReset: $('btn-reset'),
         btnTutorial: $('btn-tutorial'),
         btnHelp: $('btn-help'),
+        btnInstallApp: $('btn-install-app'),
+        installModal: $('install-modal'),
+        btnCloseInstall: $('btn-close-install'),
+        installNativeWrap: $('install-native-wrap'),
+        btnTriggerNativeInstall: $('btn-trigger-native-install'),
+        installCardAndroid: $('install-card-android'),
+        installCardIos: $('install-card-ios'),
         mobileNavTabs: $('mobile-nav-tabs'),
         tourOverlay: $('tour-overlay'),
         tourStepBadge: $('tour-step-badge'),
@@ -5984,6 +5991,7 @@
         dom.presetsModal.classList.remove('open');
         if (dom.resourceHelpModal) dom.resourceHelpModal.classList.remove('open');
         if (dom.evalModal) dom.evalModal.classList.remove('open');
+        if (dom.installModal) dom.installModal.classList.remove('open');
     }
 
     function mergeBeats44To22(beatsArr) {
@@ -6607,6 +6615,56 @@
         });
         dom.btnTutorial.addEventListener('click', startTutorial);
         dom.btnHelp.addEventListener('click', () => openModal(dom.helpModal));
+
+        // Instalación PWA (Android / iPhone / PC)
+        let deferredInstallPrompt = null;
+        const isStandaloneApp =
+            window.matchMedia('(display-mode: standalone)').matches ||
+            window.navigator.standalone === true;
+        if (isStandaloneApp && dom.btnInstallApp) {
+            dom.btnInstallApp.classList.add('hidden');
+        }
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            if (dom.installNativeWrap) dom.installNativeWrap.classList.remove('hidden');
+        });
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            if (dom.btnInstallApp) dom.btnInstallApp.classList.add('hidden');
+            if (dom.installNativeWrap) dom.installNativeWrap.classList.add('hidden');
+            closeAllModals();
+        });
+        const triggerNativeInstall = async () => {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            try { await deferredInstallPrompt.userChoice; } catch {}
+            deferredInstallPrompt = null;
+            if (dom.installNativeWrap) dom.installNativeWrap.classList.add('hidden');
+            closeAllModals();
+        };
+        if (dom.btnTriggerNativeInstall) {
+            dom.btnTriggerNativeInstall.addEventListener('click', triggerNativeInstall);
+        }
+        if (dom.btnInstallApp) {
+            dom.btnInstallApp.addEventListener('click', () => {
+                if (deferredInstallPrompt) {
+                    triggerNativeInstall();
+                    return;
+                }
+                const ua = navigator.userAgent || '';
+                const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                if (dom.installCardIos) dom.installCardIos.style.borderColor = isIos ? 'var(--accent-emerald)' : '';
+                if (dom.installCardAndroid) dom.installCardAndroid.style.borderColor = !isIos ? 'var(--accent-blue)' : '';
+                if (dom.installModal) openModal(dom.installModal);
+            });
+        }
+        if (dom.btnCloseInstall) dom.btnCloseInstall.addEventListener('click', closeAllModals);
+        if (dom.installModal) {
+            dom.installModal.addEventListener('click', (e) => {
+                if (e.target === dom.installModal) closeAllModals();
+            });
+        }
 
         // Mobile tabs navigation
         if (dom.mobileNavTabs) {
